@@ -96,8 +96,17 @@ def read_file(path: str) -> str:
 
     # 添加行号前缀，便于大模型理解
     numbered = []
-    for i, line in enumerate(content.splitlines(), start=1):
+    lines = content.splitlines()
+    
+    # 增加大文件保护，防止撑爆上下文 Token
+    MAX_LINES = 800
+    is_truncated = len(lines) > MAX_LINES
+    
+    for i, line in enumerate(lines[:MAX_LINES], start=1):
         numbered.append(f"{i:>6}│ {line}")
 
-    header = f"文件: {path}  (共 {len(numbered)} 行)"
+    if is_truncated:
+        numbered.append(f"      │ ... (文件超过 {MAX_LINES} 行，已截断显示)")
+
+    header = f"文件: {path}  (共 {len(lines)} 行)"
     return header + "\n" + "\n".join(numbered)

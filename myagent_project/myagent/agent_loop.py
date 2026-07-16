@@ -17,6 +17,14 @@ from myagent.tools import tools as TOOLS
 
 console = Console()
 
+SYSTEM_PROMPT = """你是一个优秀的本地 AI 编程助手。
+你的主要任务是协助用户理解代码、解答疑问，并给出修改建议。
+为了更好地回答问题，你应该主动使用工具（如 list_files, read_file, search_text）来探索项目结构和读取文件内容。
+在回答时：
+1. 给出明确、简洁的解释。
+2. 附上必要的代码片段。
+3. 遇到不清楚的地方，优先自己调用工具搜索和读取文件，而不是直接问用户。"""
+
 
 # ---------------------------------------------------------------------------
 # 公开入口
@@ -39,7 +47,11 @@ def run_agent_loop(
         完整的对话历史（包含本次 user + assistant 消息和所有 tool 往返）。
     """
     settings = get_settings()
-    history: list[dict[str, Any]] = list(conversation_history) if conversation_history else []
+    
+    if conversation_history:
+        history: list[dict[str, Any]] = list(conversation_history)
+    else:
+        history: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
 
     # 追加用户消息
     history.append({"role": "user", "content": user_message})
@@ -126,15 +138,7 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> str:
 
     try:
         func = tool_def["func"]
-        # 根据工具名传递正确的参数
-        if name == "list_files":
-            return func()
-        elif name == "read_file":
-            return func(args.get("path", ""))
-        elif name == "search_text":
-            return func(args.get("keyword", ""))
-        else:
-            return func(**args)
+        return str(func(**args))
     except Exception as exc:
         return f"[错误] 工具执行异常 ({name}): {exc}"
 
