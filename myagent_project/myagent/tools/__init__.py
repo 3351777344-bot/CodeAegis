@@ -3,15 +3,24 @@
 每一把工具导出为:
     { "name": {"func": callable, "schema": OpenAIFunctionSchema} }
 
-第二棒组员可直接用此字典进行装饰器拦截或权限控制。
+所有工具函数均已通过 harness_protect 装饰器包装，
+在调用前自动执行安全策略检查（路径边界、权限分级、人工审批、审计记录）。
+
+第二棒新增:
+  - write_file      (dangerous) — 写入文件
+  - execute_command (dangerous) — 执行 shell 命令
 """
 
 from myagent.tools.file_tools import list_files, read_file
 from myagent.tools.search_tools import search_text
+from myagent.tools.write_tools import write_file
+from myagent.tools.exec_tools import execute_command
+from harness.sandbox import harness_protect
 
 tools: dict[str, dict] = {
+    # ── safe: 只读操作，默认放行 ──────────────────────────────
     "list_files": {
-        "func": list_files,
+        "func": harness_protect("list_files")(list_files),
         "schema": {
             "name": "list_files",
             "description": "列出当前项目根目录下的所有文件和文件夹结构",
@@ -19,10 +28,10 @@ tools: dict[str, dict] = {
         },
     },
     "read_file": {
-        "func": read_file,
+        "func": harness_protect("read_file")(read_file),
         "schema": {
             "name": "read_file",
-            "description": "读取指定相对路径文件的完整内容",
+            "description": "读取指定相对路径文件的完整内容（自动添加行号）",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -36,7 +45,7 @@ tools: dict[str, dict] = {
         },
     },
     "search_text": {
-        "func": search_text,
+        "func": harness_protect("search_text")(search_text),
         "schema": {
             "name": "search_text",
             "description": "在项目中模糊搜索或关键字搜索包含特定文本的文件",
@@ -45,10 +54,58 @@ tools: dict[str, dict] = {
                 "properties": {
                     "keyword": {
                         "type": "string",
-                        "description": "搜索的关键字",
+                        "description": "搜索的关键字（大小写不敏感）",
                     },
                 },
                 "required": ["keyword"],
+            },
+        },
+    },
+
+    # ── dangerous: 写操作 / 命令执行，需人工审批 ──────────────
+    "write_file": {
+        "func": harness_protect("write_file")(write_file),
+        "schema": {
+            "name": "write_file",
+            "description": (
+                "向指定相对路径写入文件内容。"
+                "如果父目录不存在会自动创建，如果文件已存在则覆盖。"
+                "⚠ 此操作需要用户审批。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "文件相对路径（相对于项目根目录）",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "要写入的文件内容",
+                    },
+                },
+                "required": ["path", "content"],
+            },
+        },
+    },
+    "execute_command": {
+        "func": harness_protect("execute_command")(execute_command),
+        "schema": {
+            "name": "execute_command",
+            "description": (
+                "在项目根目录下执行 shell 命令并返回结果。"
+                "支持运行测试、安装依赖等操作。"
+                "⚠ 此操作需要用户审批，且危险命令（如 rm -rf、curl 等）会被永久阻断。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "command": {
+                        "type": "string",
+                        "description": "要执行的 shell 命令字符串",
+                    },
+                },
+                "required": ["command"],
             },
         },
     },
