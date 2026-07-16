@@ -1,0 +1,25 @@
+{
+  "task_id": "20260715-094047-windows-python-windows-powershell-venv-python-3-11-opena-2",
+  "goal": "# 角色\n你是一个精通 Windows 网络调试、代理配置与 Python 环境的专家。\n\n# 问题背景\n我正在 Windows PowerShell 的虚拟环境（.venv）中开发一个 Python 3.11 项目，使用 `openai` 库调用你的 API（`api.deepseek.com`）。\n在运行项目时，大模型调用失败，报错信息为：\n`LLM API 调用失败: Connection error` （底层是 openai.APIConnectionError 或 httpx.ConnectError）。\n\n# 你的任务\n请扮演我的“网络网管”，一步步带我排查为什么我的 Python 代码无法连接到你的服务器：\n1. 请给我提供 3-4 个在 Windows PowerShell 中可以直接运行的诊断命令（例如 ping、curl、Resolve-DnsName 等），帮我测试是 DNS 无法解析、SSL 握手失败，还是网络彻底不通。\n2. Windows 用户经常挂着各种代理软件（如 Clash/v2ray 等），请告诉我如何检查当前的 PowerShell 终端是否被代理污染了，以及如果在终端中检测到错误的代理，我该用什么命令临时关掉它？\n3. 如果我是因为校园网限制或者 SSL 证书冲突，有什么快速的本地解决方法？\n\n请用最通俗易懂、步骤清晰的方式指导我，并给出直接可用的 PowerShell 命令。",
+  "scope": null,
+  "non_goals": null,
+  "allowed_operations": {
+    "write": true,
+    "network": false,
+    "publish": false
+  },
+  "success_criteria": [
+    {
+      "id": "objective_evidence",
+      "description": "The goal outcome is supported by direct evidence, such as inspected code, reproduced behavior, source material, or concrete findings.",
+      "required": true,
+      "evidence_ids": null
+    },
+    {
+      "id": "verification",
+      "description": "The result has relevant verification evidence, such as tests, commands, benchmarks, manual checks, or a documented reason why verification is not applicable.",
+      "required": true,
+      "evidence_ids": null
+    }
+  ]
+}
