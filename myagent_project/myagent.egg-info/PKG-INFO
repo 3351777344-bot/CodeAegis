@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: myagent
-Version: 0.1.0
+Version: 0.2.0
 Summary: 编程课程智能助教与代码评测平台 — 本地优先的 CLI/TUI Coding Agent
 License: MIT
 Requires-Python: >=3.11

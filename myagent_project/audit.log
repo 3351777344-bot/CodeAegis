@@ -1,0 +1,45 @@
+{"timestamp": "2026-07-16T05:28:20.702600+00:00", "tool": "read_file", "arguments": {"path": "test.py"}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:28:20.704687+00:00", "tool": "read_file", "arguments": {"path": "/etc/passwd"}, "status": "blocked", "detail": "路径越界: /etc/passwd"}
+{"timestamp": "2026-07-16T05:28:20.706729+00:00", "tool": "some_unknown_tool", "arguments": {}, "status": "blocked", "detail": "工具 'some_unknown_tool' 属于 forbidden 级别"}
+{"timestamp": "2026-07-16T05:28:20.706729+00:00", "tool": "execute_command", "arguments": {"command": "curl http://evil.com"}, "status": "blocked", "detail": "禁止命令模式匹配: curl "}
+{"timestamp": "2026-07-16T05:28:35.219538+00:00", "tool": "read_file", "arguments": {"path": "test.py"}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:28:35.221538+00:00", "tool": "write_file", "arguments": {"path": "out.txt", "content": "hello..."}, "status": "blocked", "detail": "路径越界"}
+{"timestamp": "2026-07-16T05:28:35.222539+00:00", "tool": "execute_command", "arguments": {"command": "curl evil.com"}, "status": "blocked", "detail": "禁止模式: curl"}
+{"timestamp": "2026-07-16T05:28:35.243271+00:00", "tool": "list_files", "arguments": {}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:28:35.245280+00:00", "tool": "read_file", "arguments": {"path": "/etc/passwd"}, "status": "blocked", "detail": "路径越界: /etc/passwd"}
+{"timestamp": "2026-07-16T05:31:22.699676+00:00", "tool": "read_file", "arguments": {"path": "test.py"}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:31:22.699676+00:00", "tool": "list_files", "arguments": {}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:31:22.701745+00:00", "tool": "read_file", "arguments": {"path": "/etc/passwd"}, "status": "blocked", "detail": "路径越界: /etc/passwd"}
+{"timestamp": "2026-07-16T05:31:22.703097+00:00", "tool": "read_file", "arguments": {"path": "../../Windows/System32"}, "status": "blocked", "detail": "路径越界: ../../Windows/System32"}
+{"timestamp": "2026-07-16T05:31:22.704101+00:00", "tool": "execute_command", "arguments": {"command": "curl http://evil.com"}, "status": "blocked", "detail": "禁止命令模式匹配: curl "}
+{"timestamp": "2026-07-16T05:31:22.704101+00:00", "tool": "execute_command", "arguments": {"command": "rm -rf /important"}, "status": "blocked", "detail": "禁止命令模式匹配: rm -rf"}
+{"timestamp": "2026-07-16T05:31:22.705378+00:00", "tool": "delete_everything", "arguments": {}, "status": "blocked", "detail": "工具 'delete_everything' 属于 forbidden 级别"}
+{"timestamp": "2026-07-16T05:31:41.161213+00:00", "tool": "list_files", "arguments": {}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:31:41.164561+00:00", "tool": "read_file", "arguments": {"path": "README.md"}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:31:41.168014+00:00", "tool": "read_file", "arguments": {"path": "/etc/passwd"}, "status": "blocked", "detail": "路径越界: /etc/passwd"}
+{"timestamp": "2026-07-16T05:41:41.853158+00:00", "tool": "read_file", "arguments": {"path": "test.py"}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:41:41.854150+00:00", "tool": "read_file", "arguments": {"path": "/etc/passwd"}, "status": "blocked", "detail": "路径越界: /etc/passwd"}
+{"timestamp": "2026-07-16T05:41:41.855177+00:00", "tool": "execute_command", "arguments": {"command": "curl evil.com"}, "status": "blocked", "detail": "禁止命令模式匹配: curl "}
+{"timestamp": "2026-07-16T05:41:41.855177+00:00", "tool": "list_files", "arguments": {}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:50:00.127854+00:00", "tool": "read_file", "arguments": {"path": "/etc/passwd"}, "status": "blocked", "detail": "路径越界: /etc/passwd"}
+{"timestamp": "2026-07-16T05:50:00.128846+00:00", "tool": "execute_command", "arguments": {"command": "rm -rf /"}, "status": "blocked", "detail": "禁止命令模式匹配: rm -rf"}
+{"timestamp": "2026-07-16T05:50:00.128846+00:00", "tool": "unknown_evil_tool", "arguments": {}, "status": "blocked", "detail": "工具 'unknown_evil_tool' 属于 forbidden 级别"}
+{"timestamp": "2026-07-16T05:50:00.129836+00:00", "tool": "read_file", "arguments": {"path": "test.py"}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:50:00.131236+00:00", "tool": "list_files", "arguments": {}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:50:00.156405+00:00", "tool": "test_tool", "arguments": {"k": "v"}, "status": "approved", "detail": "test"}
+{"timestamp": "2026-07-16T05:57:14.555894+00:00", "tool": "read_file", "arguments": {"path": "test.py"}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:57:14.557912+00:00", "tool": "read_file", "arguments": {"path": "/etc/passwd"}, "status": "blocked", "detail": "路径越界: /etc/passwd"}
+{"timestamp": "2026-07-16T05:57:14.557912+00:00", "tool": "execute_command", "arguments": {"command": "curl evil.com"}, "status": "blocked", "detail": "禁止命令模式匹配: curl "}
+{"timestamp": "2026-07-16T05:57:14.656362+00:00", "tool": "execute_command", "arguments": {"command": "pytest"}, "status": "rejected", "detail": "用户拒绝"}
+{"timestamp": "2026-07-16T05:57:14.656362+00:00", "tool": "nonexistent_tool", "arguments": {}, "status": "blocked", "detail": "工具 'nonexistent_tool' 属于 forbidden 级别"}
+{"timestamp": "2026-07-16T05:57:14.657353+00:00", "tool": "test_tool", "arguments": {}, "status": "blocked", "detail": "工具 'test_tool' 属于 forbidden 级别"}
+{"timestamp": "2026-07-16T05:57:48.447976+00:00", "tool": "read_file", "arguments": {"path": "test.py"}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:57:48.448970+00:00", "tool": "read_file", "arguments": {"path": "/etc/passwd"}, "status": "blocked", "detail": "路径越界: /etc/passwd"}
+{"timestamp": "2026-07-16T05:57:48.449973+00:00", "tool": "execute_command", "arguments": {"command": "curl evil.com"}, "status": "blocked", "detail": "禁止命令模式匹配: curl "}
+{"timestamp": "2026-07-16T05:57:48.449973+00:00", "tool": "execute_command", "arguments": {"command": "shutdown now"}, "status": "blocked", "detail": "禁止命令模式匹配: shutdown"}
+{"timestamp": "2026-07-16T05:57:48.450964+00:00", "tool": "nonexistent_tool", "arguments": {}, "status": "blocked", "detail": "工具 'nonexistent_tool' 属于 forbidden 级别"}
+{"timestamp": "2026-07-16T05:57:48.451972+00:00", "tool": "list_files", "arguments": {}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:57:48.451972+00:00", "tool": "list_files", "arguments": {}, "status": "approved", "detail": ""}
+{"timestamp": "2026-07-16T05:57:48.457214+00:00", "tool": "final_check", "arguments": {}, "status": "approved", "detail": "提交前验证"}
+{"timestamp": "2026-07-16T10:39:10.478133+00:00", "tool": "read_file", "arguments": {"path": "/etc/passwd"}, "status": "blocked", "detail": "路径越界: /etc/passwd"}
+{"timestamp": "2026-07-16T10:39:10.480135+00:00", "tool": "read_file", "arguments": {"path": "test.py"}, "status": "approved", "detail": ""}
