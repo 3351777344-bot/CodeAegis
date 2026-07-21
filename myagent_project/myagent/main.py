@@ -90,6 +90,66 @@ def chat(
 
 
 # ═══════════════════════════════════════════════════════════════════════
+# run 子命令 — 自动修复与自愈闭环（v0.3）
+# ═══════════════════════════════════════════════════════════════════════
+
+@app.command(name="run")
+def run(
+    task: str = typer.Argument(
+        ...,
+        help="要执行的修复任务描述，如 '修复 calculator.py 的除零错误'",
+    ),
+    path: Optional[str] = typer.Option(
+        None,
+        "--path", "-p",
+        help="项目根目录路径（覆盖 PROJECT_ROOT 环境变量）",
+    ),
+    max_attempts: int = typer.Option(
+        3,
+        "--max-attempts", "-a",
+        help="最大修复轮次（默认 3）",
+    ),
+) -> None:
+    """启动自动修复与自愈闭环流程（v0.3 核心功能）。
+
+    系统会自动分析代码 → 生成补丁 → 应用修改 → 运行测试 →
+    如果测试失败则分析错误并再次修复，最多重试 max-attempts 次。
+    """
+    # ── 项目根目录 ─────────────────────────────────────────────
+    if path:
+        os.environ["PROJECT_ROOT"] = os.path.abspath(path)
+
+    settings = get_settings()
+    console.print(f"\n[bold cyan]🔧 CodeAegis 自动修复引擎 v0.3[/]")
+    console.print(f"[dim]模型: {settings.model_name}[/]")
+    console.print(f"[dim]项目: {settings.project_root}[/]")
+    console.print(f"[dim]最大修复轮次: {max_attempts}[/]\n")
+
+    # ── 初始化 Provider ────────────────────────────────────────
+    try:
+        provider = DeepSeekProvider()
+    except Exception as exc:
+        console.print(f"[bold red]❌ 初始化 LLM Provider 失败:[/] {exc}")
+        raise typer.Exit(code=1)
+
+    # ── 执行自愈闭环 ───────────────────────────────────────────
+    from myagent.self_healing_loop import run_self_healing
+
+    result = run_self_healing(provider, task, settings.project_root, max_attempts)
+
+    # ── 输出结果 ──────────────────────────────────────────────
+    if result["success"]:
+        console.print(
+            f"\n[bold green]✅ Successfully patched and verified![/]  "
+            f"(修复轮次: {result['attempts']})"
+        )
+    else:
+        console.print(
+            f"\n[bold red]❌ Failed after {max_attempts} attempts.[/]"
+        )
+
+
+# ═══════════════════════════════════════════════════════════════════════
 # 子模式
 # ═══════════════════════════════════════════════════════════════════════
 
