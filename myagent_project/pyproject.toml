@@ -16,6 +16,13 @@ dependencies = [
     "pydantic-settings>=2.2.0",
     "python-dotenv>=1.0.0",
     "unidiff>=0.7.4",
+    "textual>=8.2,<9",
+]
+
+[project.optional-dependencies]
+deepagents = [
+    "deepagents>=0.6,<0.7",
+    "langchain-openai>=1.0,<2",
 ]
 
 [project.scripts]
@@ -24,3 +31,6 @@ myagent = "myagent.main:app"
 [tool.setuptools.packages.find]
 where = ["."]
 exclude = ["tests*"]
+
+[tool.setuptools.package-data]
+"myagent.tui" = ["*.tcss"]

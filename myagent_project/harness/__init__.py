@@ -20,6 +20,7 @@ from harness.sandbox import harness_protect
 from harness.policy_engine import enforce_security_policy
 from harness.classifier import get_tool_security_level, SecurityLevel
 from harness.boundary import is_path_safe, validate_path
+from harness.approval import activate_approval_handler
 
 __all__ = [
     "harness_protect",
@@ -28,4 +29,5 @@ __all__ = [
     "SecurityLevel",
     "is_path_safe",
     "validate_path",
+    "activate_approval_handler",
 ]

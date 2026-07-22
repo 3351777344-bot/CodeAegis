@@ -51,14 +51,14 @@
 
 ## 三、 四人串行流水线接力分工蓝图
 
-为了适应“依靠 Agent 干活”且缺乏多人大型协作经验的团队现状，系统将 MVP 核心功能及 1.0 平台功能严格划分为四个串行接力阶段：
+为了适应“依靠 Agent 干活”且缺乏多人大型协作经验的团队现状，系统将平台功能严格划分为四个串行接力阶段：
 
 | 棒次 | 负责人 | 核心目标 | 对应冻结版本 | 交付物/接力契约 |
 | --- | --- | --- | --- | --- |
 | 🏁 **第一棒** | 组员 A | 骨架搭建与数据扫描 | 对标 **v0.1** | CLI 入口调通，能正常和大模型对话，且能安全执行只读文件操作。 |
 | 🛡️ **第二棒** | 组员 B | 注入安全控制沙箱 (Harness) | 对标 **v0.2** | 构建起完整的“权限拦截安全阀门”，危险工具调用必须通过用户批准。 |
 | 🪄 **第三棒** | 组员 C | 补丁修改与测试自愈闭环 | 对标 **v0.3** | **核心 MVP 完工！** 支持 Unified Diff 渲染，能自动跑测试并自主修复 Bug。 |
-| 🎨 **第四棒** | 组员 D | 记忆持久化与精美 TUI 大屏 | 对标 **v0.4 - v1.0** | **终极 V1.0 平台交付！** 具备 SQLite 会话管理，支持 Self/DeepAgents 双运行时和 Textual 大屏。 |
+| 🎨 **第四棒** | 组员 D | 记忆持久化与精美 TUI 大屏 | 对标 **v0.4** | **V0.4 完整交付！** 具备 SQLite 会话管理，支持 Self/DeepAgents 双运行时和 Textual 大屏。 |
 
 ## 四、 串行接力模块详细设计与 Handoff Contract
 
@@ -178,7 +178,7 @@ def run_self_healing_loop(task_description):
 #### 3. 接力交付契约 (Handoff Contract)
 - **运行验证**：创建一个包含 Bug 的 Python 文件，运行 `myagent run "修复此文件的Bug并验证"`。系统能够自动跑测试发现报错，自动拦截展示 Diff 补丁，用户确认后自动修改，并在测试跑通后完美退出。**至此，核心功能闭环已 100% 调通！**
 
-### 🎨 【第四棒】组员 D：持久化会话、运行时与 TUI 大屏 (对标 v0.4 - v1.0)
+### 🎨 【第四棒】组员 D：持久化会话、运行时与 TUI 大屏 (对标 v0.4)
 
 #### 1. 核心职责与标准正名
 - **持久化会话状态存储 (Persistent Session State Storage)**：基于 SQLite 设计，记录所有对话、工具调用轨迹（Trace）和审批日志，支持 `myagent resume`。
@@ -190,8 +190,9 @@ def run_self_healing_loop(task_description):
 - [x] Harness 审批日志镜像入库（敏感参数脱敏）
 - [x] `myagent resume` 会话列表、ID 前缀解析与跨进程续接
 - [x] `chat` / `run` 自动落盘与回归测试
-- [ ] SelfRuntime / DeepAgentsRuntime 抽象（后续冻结版本）
-- [ ] Textual 多窗格 TUI（v1.0 验收范围）
+- [x] SelfRuntime / DeepAgentsRuntime 抽象与统一生命周期事件
+- [x] Textual 多窗格 TUI、证据轨、后台 Worker 与窄终端响应式布局
+- [x] TUI 原生危险操作审批、协作取消与本地时区事件显示
 
 #### 2. TUI 主界面布局设计
 组员 D 负责把前三棒实现的底层接口包装进精美的 TUI 面板中：
@@ -244,6 +245,6 @@ def run_self_healing_loop(task_description):
 ## 六、 审计与最终交付物检查清单
 
 实训最终评分将参考大模型完成的 Vibe Coding 能力辅助评测，提交成果时应包含：
-- [ ] **标准化代码库**：Git 分支演进干净，提交信息（Commit Messages）清晰，完美体现接力棒开发轨迹。
+- [x] **标准化代码库**：Git 分支演进干净，提交信息（Commit Messages）清晰，完整体现接力棒开发轨迹。
 - [ ] **全量 Prompt 对话日志（Session Logs）**：完整保留组员与 AI（ClaudeCode, Cursor 等）交互的会话日志，作为 Vibe Coding 审计基础。
 - [ ] **软著申请草稿**：输出包含完整系统架构设计、安全沙箱保护说明以及 60 页前后端核心源代码文档，彰显工程落地标准。

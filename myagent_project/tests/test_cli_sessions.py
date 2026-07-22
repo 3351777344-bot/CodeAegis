@@ -2,22 +2,46 @@ from typer.testing import CliRunner
 
 from myagent import main
 from myagent.config import get_settings
+from myagent.runtimes import RuntimeResult, RuntimeUnavailableError
 from myagent.sessions import SessionStore
 
 
 runner = CliRunner()
 
 
-def _fake_agent_loop(provider, user_message, *, conversation_history=None):
-    history = list(conversation_history or [{"role": "system", "content": "system"}])
-    history.append({"role": "user", "content": user_message})
-    history.append({"role": "assistant", "content": f"answer: {user_message}"})
-    return history
+class FakeRuntime:
+    name = "self"
+    display_name = "Fake Self Runtime"
+
+    def execute(self, task, *, history=None, repair=False, **kwargs):
+        if repair:
+            result_history = [
+                {"role": "system", "content": "repair"},
+                {"role": "user", "content": task},
+                {"role": "assistant", "content": "fixed"},
+            ]
+        else:
+            result_history = list(
+                history or [{"role": "system", "content": "system"}]
+            )
+            result_history.append({"role": "user", "content": task})
+            result_history.append(
+                {"role": "assistant", "content": f"answer: {task}"}
+            )
+        return RuntimeResult(
+            success=True,
+            history=result_history,
+            summary=str(result_history[-1]["content"]),
+        )
 
 
 def test_chat_persists_and_resume_continues_session(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DeepSeekProvider", lambda: object())
-    monkeypatch.setattr(main, "run_agent_loop", _fake_agent_loop)
+    monkeypatch.setattr(
+        main,
+        "create_runtime",
+        lambda name, project_root, provider=None: FakeRuntime(),
+    )
     get_settings.cache_clear()
 
     first = runner.invoke(
@@ -65,21 +89,11 @@ def test_chat_persists_and_resume_continues_session(tmp_path, monkeypatch):
 
 
 def test_run_history_is_persisted_as_run_session(tmp_path, monkeypatch):
-    from myagent import self_healing_loop
-
     monkeypatch.setattr(main, "DeepSeekProvider", lambda: object())
     monkeypatch.setattr(
-        self_healing_loop,
-        "run_self_healing",
-        lambda provider, task, project_root, max_attempts: {
-            "success": True,
-            "attempts": 1,
-            "history": [
-                {"role": "system", "content": "repair"},
-                {"role": "user", "content": task},
-                {"role": "assistant", "content": "fixed"},
-            ],
-        },
+        main,
+        "create_runtime",
+        lambda name, project_root, provider=None: FakeRuntime(),
     )
     get_settings.cache_clear()
 
@@ -91,6 +105,36 @@ def test_run_history_is_persisted_as_run_session(tmp_path, monkeypatch):
 
     sessions = SessionStore(project_root=tmp_path).list_sessions()
     assert len(sessions) == 1
-    assert sessions[0].mode == "run"
+    assert sessions[0].mode == "run:self"
     assert sessions[0].message_count == 3
+    get_settings.cache_clear()
+
+
+def test_runtime_extra_install_hint_is_not_consumed_as_rich_markup(
+    tmp_path, monkeypatch
+):
+    class UnavailableRuntime:
+        name = "deepagents"
+        display_name = "Deep Agents Runtime"
+
+        def execute(self, *args, **kwargs):
+            raise RuntimeUnavailableError(
+                "请运行 `pip install -e \".[deepagents]\"` 后重试。"
+            )
+
+    monkeypatch.setattr(main, "DeepSeekProvider", lambda: object())
+    monkeypatch.setattr(
+        main,
+        "create_runtime",
+        lambda name, project_root, provider=None: UnavailableRuntime(),
+    )
+    get_settings.cache_clear()
+
+    result = runner.invoke(
+        main.app,
+        ["run", "dependency smoke test", "--path", str(tmp_path)],
+    )
+
+    assert result.exit_code == 1
+    assert 'pip install -e ".[deepagents]"' in result.output
     get_settings.cache_clear()

@@ -1,21 +1,10 @@
-"""CLI 主入口 —— Typer 应用，提供 chat/run/resume 工作流。
+"""CodeAegis CLI entry point for chat, repair, resume, and the V0.4 TUI."""
 
-用法:
-    myagent chat                    进入交互式对话
-    myagent chat --message "..."    单次问答
-    myagent chat --path /path       指定项目根目录
-    myagent resume                  列出并恢复持久化会话
-
-配置通过环境变量 / .env 文件设置:
-    API_KEY      - LLM API 密钥
-    BASE_URL     - LLM API Base URL (默认 DeepSeek)
-    MODEL_NAME   - 模型名称 (默认 deepseek-chat)
-    PROJECT_ROOT - 项目根目录 (默认当前目录)
-"""
+from __future__ import annotations
 
 import os
 import sys
-from typing import Optional
+from typing import Any, Optional
 
 import typer
 from rich.console import Console
@@ -25,7 +14,7 @@ from rich.text import Text
 
 from myagent.config import get_settings
 from myagent.providers.deepseek import DeepSeekProvider
-from myagent.agent_loop import run_agent_loop
+from myagent.runtimes import AgentRuntime, RuntimeUnavailableError, create_runtime
 from myagent.sessions import (
     AmbiguousSessionError,
     SessionNotFoundError,
@@ -34,31 +23,23 @@ from myagent.sessions import (
     activate_session,
 )
 
+
 app = typer.Typer(
     name="myagent",
     help="编程课程智能助教与代码评测平台",
     add_completion=False,
 )
 
-# 强制 stdout 使用 UTF-8 编码，防止 Windows GBK 终端下 emoji 导致崩溃
-if sys.stdout.encoding.upper() != "UTF-8":
+if (sys.stdout.encoding or "").upper() != "UTF-8":
     sys.stdout.reconfigure(encoding="utf-8")
 
 console = Console()
 
 
-# ═══════════════════════════════════════════════════════════════════════
-# 应用级回调 —— 强制 Typer 进入 Group 模式，使子命令路由生效
-# ═══════════════════════════════════════════════════════════════════════
-
 @app.callback(invoke_without_command=True)
 def _app_callback() -> None:
-    """无子命令时显示帮助。invoke_without_command=True 保证子命令路由正常。"""
+    """Keep Typer in group mode so subcommand routing remains stable."""
 
-
-# ═══════════════════════════════════════════════════════════════════════
-# chat 子命令
-# ═══════════════════════════════════════════════════════════════════════
 
 @app.command(name="chat")
 def chat(
@@ -72,42 +53,30 @@ def chat(
         "--path", "-p",
         help="项目根目录路径（覆盖 PROJECT_ROOT 环境变量）",
     ),
+    runtime_name: str = typer.Option(
+        "self",
+        "--runtime", "-r",
+        help="代理运行时：self 或 deepagents",
+    ),
 ) -> None:
-    """启动交互式对话（默认）或单次问答。"""
-
-    # ── 项目根目录 ─────────────────────────────────────────────
-    if path:
-        os.environ["PROJECT_ROOT"] = os.path.abspath(path)
-
+    """启动交互式对话或单次问答。"""
+    _set_project_path(path)
     settings = get_settings()
     _print_welcome(settings)
-
-    # ── 初始化 Provider ────────────────────────────────────────
-    try:
-        provider = DeepSeekProvider()
-    except Exception as exc:
-        console.print(f"[bold red]❌ 初始化 LLM Provider 失败:[/] {exc}")
-        raise typer.Exit(code=1)
+    runtime = _create_cli_runtime(runtime_name, settings)
 
     store = SessionStore(project_root=settings.project_root)
     session_id = store.create_session(
         title=message or "交互式对话",
-        mode="chat",
+        mode=f"chat:{runtime.name}",
     )
     _print_session_location(store, session_id)
 
-    # ── 单次问答模式 ───────────────────────────────────────────
     if message:
-        _single_shot(provider, message, store=store, session_id=session_id)
+        _single_shot(runtime, message, store=store, session_id=session_id)
         return
+    _interactive_loop(runtime, store=store, session_id=session_id)
 
-    # ── 交互式对话模式 ─────────────────────────────────────────
-    _interactive_loop(provider, store=store, session_id=session_id)
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# run 子命令 — 自动修复与自愈闭环（v0.3）
-# ═══════════════════════════════════════════════════════════════════════
 
 @app.command(name="run")
 def run(
@@ -123,57 +92,51 @@ def run(
     max_attempts: int = typer.Option(
         3,
         "--max-attempts", "-a",
-        help="最大修复轮次（默认 3）",
+        min=1,
+        max=20,
+        help="SelfRuntime 最大修复轮次（默认 3）",
+    ),
+    runtime_name: str = typer.Option(
+        "self",
+        "--runtime", "-r",
+        help="代理运行时：self 或 deepagents",
     ),
 ) -> None:
-    """启动自动修复与自愈闭环流程（v0.3 核心功能）。
-
-    系统会自动分析代码 → 生成补丁 → 应用修改 → 运行测试 →
-    如果测试失败则分析错误并再次修复，最多重试 max-attempts 次。
-    """
-    # ── 项目根目录 ─────────────────────────────────────────────
-    if path:
-        os.environ["PROJECT_ROOT"] = os.path.abspath(path)
-
+    """执行代码理解、补丁、测试与自愈闭环。"""
+    _set_project_path(path)
     settings = get_settings()
-    console.print("\n[bold cyan]🔧 CodeAegis 自动修复引擎 v0.3[/]")
-    console.print(f"[dim]模型: {settings.model_name}[/]")
-    console.print(f"[dim]项目: {settings.project_root}[/]")
-    console.print(f"[dim]最大修复轮次: {max_attempts}[/]\n")
-
-    # ── 初始化 Provider ────────────────────────────────────────
-    try:
-        provider = DeepSeekProvider()
-    except Exception as exc:
-        console.print(f"[bold red]❌ 初始化 LLM Provider 失败:[/] {exc}")
-        raise typer.Exit(code=1)
-
-    # ── 执行自愈闭环 ───────────────────────────────────────────
-    from myagent.self_healing_loop import run_self_healing
+    runtime = _create_cli_runtime(runtime_name, settings)
+    console.print("\n[bold cyan]◆ CodeAegis 修复任务[/]")
+    console.print(
+        f"[dim]运行时: {runtime.display_name}  |  项目: {settings.project_root}[/]"
+    )
 
     store = SessionStore(project_root=settings.project_root)
-    session_id = store.create_session(title=task, mode="run")
+    session_id = store.create_session(title=task, mode=f"run:{runtime.name}")
     _print_session_location(store, session_id)
-    with activate_session(session_id, store):
-        result = run_self_healing(provider, task, settings.project_root, max_attempts)
-    history = result.get("history") or []
-    store.sync_history(session_id, history)
+    try:
+        with activate_session(session_id, store):
+            result = runtime.execute(
+                task,
+                repair=True,
+                max_attempts=max_attempts,
+                render=True,
+            )
+    except RuntimeUnavailableError as exc:
+        console.print(Text(f"❌ {exc}", style="bold red"))
+        raise typer.Exit(code=1)
 
-    # ── 输出结果 ──────────────────────────────────────────────
-    if result["success"]:
+    store.sync_history(session_id, result.history)
+    if result.success:
         console.print(
             f"\n[bold green]✅ Successfully patched and verified![/]  "
-            f"(修复轮次: {result['attempts']})"
+            f"(修复轮次: {result.attempts})"
         )
     else:
         console.print(
-            f"\n[bold red]❌ Failed after {max_attempts} attempts.[/]"
+            f"\n[bold red]❌ Failed after {result.attempts} attempts.[/]"
         )
 
-
-# ═══════════════════════════════════════════════════════════════════════
-# resume 子命令 — SQLite 会话恢复（v0.4）
-# ═══════════════════════════════════════════════════════════════════════
 
 @app.command(name="resume")
 def resume(
@@ -203,11 +166,14 @@ def resume(
         max=200,
         help="最多列出的会话数",
     ),
+    runtime_name: str = typer.Option(
+        "self",
+        "--runtime", "-r",
+        help="恢复会话使用的运行时：self 或 deepagents",
+    ),
 ) -> None:
-    """列出并恢复持久化会话（v0.4）。"""
-    if path:
-        os.environ["PROJECT_ROOT"] = os.path.abspath(path)
-
+    """列出并恢复持久化会话。"""
+    _set_project_path(path)
     settings = get_settings()
     store = SessionStore(project_root=settings.project_root)
 
@@ -231,92 +197,111 @@ def resume(
         console.print(f"[bold red]❌ {exc}[/]")
         raise typer.Exit(code=1)
 
-    try:
-        provider = DeepSeekProvider()
-    except Exception as exc:
-        console.print(f"[bold red]❌ 初始化 LLM Provider 失败:[/] {exc}")
-        raise typer.Exit(code=1)
-
+    runtime = _create_cli_runtime(runtime_name, settings)
     _print_welcome(settings)
     console.print(
         f"[green]↩ 已恢复会话[/] [bold]{session.id}[/] — {session.title} "
         f"[dim]({session.message_count} 条消息)[/]"
     )
-
     if message:
         _single_shot(
-            provider,
+            runtime,
             message,
             history=history,
             store=store,
             session_id=session.id,
         )
         return
-
     _interactive_loop(
-        provider,
+        runtime,
         history=history,
         store=store,
         session_id=session.id,
     )
 
 
-# ═══════════════════════════════════════════════════════════════════════
-# 子模式
-# ═══════════════════════════════════════════════════════════════════════
+@app.command(name="tui")
+def tui(
+    path: Optional[str] = typer.Option(
+        None,
+        "--path", "-p",
+        help="项目根目录路径（覆盖 PROJECT_ROOT 环境变量）",
+    ),
+    runtime_name: str = typer.Option(
+        "self",
+        "--runtime", "-r",
+        help="初始代理运行时：self 或 deepagents",
+    ),
+    session_id: Optional[str] = typer.Option(
+        None,
+        "--session", "-s",
+        help="在 TUI 中恢复指定会话 ID",
+    ),
+) -> None:
+    """启动 V0.4 Textual 任务控制大屏。"""
+    _set_project_path(path)
+    settings = get_settings()
+    try:
+        from myagent.tui.app import CodeAegisApp
+    except ImportError as exc:
+        console.print(
+            "[bold red]❌ Textual TUI 未安装。请运行 `pip install -e .`。[/]"
+        )
+        raise typer.Exit(code=1) from exc
+
+    CodeAegisApp(
+        project_root=settings.project_root,
+        runtime_name=runtime_name,
+        session_id=session_id,
+    ).run()
+
 
 def _single_shot(
-    provider: DeepSeekProvider,
+    runtime: AgentRuntime,
     message: str,
     *,
-    history: Optional[list[dict[str, object]]] = None,
+    history: Optional[list[dict[str, Any]]] = None,
     store: Optional[SessionStore] = None,
     session_id: Optional[str] = None,
 ) -> None:
-    """单次问答：发送消息 -> 打印结果 -> 退出。"""
+    """Send one message through a runtime and persist the normalized result."""
     console.print(f"\n[dim]👤 {message}[/]\n")
-    if store is not None and session_id is not None:
-        with activate_session(session_id, store):
-            updated_history = run_agent_loop(
-                provider,
-                message,
-                conversation_history=history,
-            )
-        store.sync_history(session_id, updated_history)
-    else:
-        run_agent_loop(provider, message, conversation_history=history)
+    try:
+        if store is not None and session_id is not None:
+            with activate_session(session_id, store):
+                result = runtime.execute(message, history=history, render=True)
+            store.sync_history(session_id, result.history)
+        else:
+            runtime.execute(message, history=history, render=True)
+    except RuntimeUnavailableError as exc:
+        console.print(Text(f"❌ {exc}", style="bold red"))
+        raise typer.Exit(code=1)
 
 
 def _interactive_loop(
-    provider: DeepSeekProvider,
+    runtime: AgentRuntime,
     *,
-    history: Optional[list[dict[str, object]]] = None,
+    history: Optional[list[dict[str, Any]]] = None,
     store: Optional[SessionStore] = None,
     session_id: Optional[str] = None,
 ) -> None:
-    """交互式对话循环：readline 风格，支持 /exit、/clear 命令。"""
-    current_history: list[dict[str, object]] = list(history or [])
-
+    """Readline-style conversation loop shared by chat and resume."""
+    current_history = list(history or [])
     console.print(
         "\n[dim]输入你的问题，按 Enter 发送。"
         "  [bold]/exit[/] 退出  [bold]/clear[/] 清空历史[/]\n"
     )
-
     while True:
         try:
             user_input = console.input("[bold cyan]你:[/] ").strip()
         except (EOFError, KeyboardInterrupt):
             console.print("\n[dim]👋 再见！[/]")
             break
-
         if not user_input:
             continue
-
-        # 内置命令
         if user_input.lower() in ("/exit", "/quit", "/q"):
             console.print("[dim]👋 再见！[/]")
             break
-
         if user_input.lower() in ("/clear", "/c"):
             current_history.clear()
             if store is not None and session_id is not None:
@@ -324,34 +309,54 @@ def _interactive_loop(
             console.print("[dim]🧹 对话历史已清空。[/]\n")
             continue
 
-        # 正常对话
         try:
             if store is not None and session_id is not None:
                 with activate_session(session_id, store):
-                    current_history = run_agent_loop(
-                        provider,
+                    result = runtime.execute(
                         user_input,
-                        conversation_history=current_history,
+                        history=current_history,
+                        render=True,
                     )
+                current_history = result.history
                 store.sync_history(session_id, current_history)
             else:
-                current_history = run_agent_loop(
-                    provider,
+                result = runtime.execute(
                     user_input,
-                    conversation_history=current_history,
+                    history=current_history,
+                    render=True,
                 )
+                current_history = result.history
         except Exception as exc:
             console.print(f"[bold red]❌ 对话异常:[/] {exc}")
             console.print("[dim]对话历史已保留，可以继续。[/]")
 
 
-# ═══════════════════════════════════════════════════════════════════════
-# 欢迎横幅
-# ═══════════════════════════════════════════════════════════════════════
+def _set_project_path(path: str | None) -> None:
+    if path:
+        os.environ["PROJECT_ROOT"] = os.path.abspath(path)
+        get_settings.cache_clear()
 
-def _print_welcome(settings: object) -> None:
-    """打印启动横幅与关键配置信息。"""
-    title = Text("🧠  CodeAegis — 编程课程智能助教", style="bold cyan")
+
+def _create_cli_runtime(runtime_name: str, settings: Any) -> AgentRuntime:
+    """Create a selected runtime while preserving the native provider seam."""
+    try:
+        provider = (
+            DeepSeekProvider()
+            if runtime_name.strip().lower() in {"self", "native", "local"}
+            else None
+        )
+        return create_runtime(
+            runtime_name,
+            settings.project_root,
+            provider=provider,
+        )
+    except Exception as exc:
+        console.print(f"[bold red]❌ 初始化运行时失败:[/] {exc}")
+        raise typer.Exit(code=1)
+
+
+def _print_welcome(settings: Any) -> None:
+    title = Text("◆  CodeAegis — 编程课程智能助教", style="bold cyan")
     info = (
         f"模型: [bold]{settings.model_name}[/]  |  "
         f"Base URL: [dim]{settings.base_url}[/]\n"
@@ -362,7 +367,6 @@ def _print_welcome(settings: object) -> None:
 
 
 def _print_session_location(store: SessionStore, session_id: str) -> None:
-    """Show the resume token without exposing conversation contents."""
     console.print(
         f"[dim]会话 ID: [bold]{session_id}[/]  |  "
         f"持久化: {store.db_path}[/]"
@@ -370,11 +374,9 @@ def _print_session_location(store: SessionStore, session_id: str) -> None:
 
 
 def _print_session_table(sessions: list[SessionSummary]) -> None:
-    """Render resumable sessions for humans and CLI demos."""
     if not sessions:
         console.print("[yellow]暂无可恢复的会话。[/]")
         return
-
     table = Table(title="CodeAegis 持久化会话", border_style="cyan")
     table.add_column("会话 ID", style="bold cyan", no_wrap=True)
     table.add_column("模式", no_wrap=True)
@@ -382,20 +384,15 @@ def _print_session_table(sessions: list[SessionSummary]) -> None:
     table.add_column("消息", justify="right")
     table.add_column("最近更新", no_wrap=True)
     for session in sessions:
-        updated = session.updated_at[:19].replace("T", " ")
         table.add_row(
             session.id,
             session.mode,
             session.title,
             str(session.message_count),
-            updated,
+            session.updated_at[:19].replace("T", " "),
         )
     console.print(table)
 
-
-# ═══════════════════════════════════════════════════════════════════════
-# 标准入口
-# ═══════════════════════════════════════════════════════════════════════
 
 if __name__ == "__main__":
     app()

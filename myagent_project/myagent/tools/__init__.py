@@ -114,12 +114,12 @@ tools: dict[str, dict] = {
 }
 
 # ── v0.3：注册新工具的安全等级（不修改 classifier.py） ──────
-from harness.classifier import register_tool, SecurityLevel
+from harness.classifier import register_tool, SecurityLevel  # noqa: E402
 register_tool("apply_patch", SecurityLevel.DANGEROUS)
 register_tool("run_test", SecurityLevel.DANGEROUS)
 
 # ── apply_patch — 应用 unified diff 补丁 ─────────────────────
-from myagent.tools.patch_tools import apply_patch
+from myagent.tools.patch_tools import apply_patch  # noqa: E402
 tools["apply_patch"] = {
     "func": harness_protect("apply_patch")(apply_patch),
     "schema": {
@@ -139,7 +139,7 @@ tools["apply_patch"] = {
 }
 
 # ── run_test — 执行测试 ──────────────────────────────────────
-from myagent.tools.test_tools import run_test
+from myagent.tools.test_tools import run_test  # noqa: E402
 tools["run_test"] = {
     "func": harness_protect("run_test")(run_test),
     "schema": {

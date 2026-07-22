@@ -14,7 +14,6 @@ from rich.console import Console
 from rich.style import Style
 from rich.text import Text
 from rich.panel import Panel
-from rich.syntax import Syntax
 
 console = Console()
 

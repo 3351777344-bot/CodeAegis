@@ -10,13 +10,17 @@ import ast
 from typing import Any
 
 from rich.console import Console
-from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.rule import Rule
 
-from myagent.config import get_settings
 from myagent.agent_loop import run_agent_loop
 from myagent.providers.base import BaseProvider
+from myagent.runtimes.base import (
+    EventSink,
+    LifecycleStage,
+    RuntimeEventKind,
+    emit_event,
+)
 
 console = Console()
 
@@ -140,6 +144,9 @@ def run_self_healing(
     task: str,
     project_root: str,
     max_attempts: int = 3,
+    *,
+    event_sink: EventSink | None = None,
+    render: bool = True,
 ) -> dict:
     """执行自愈闭环。
 
@@ -164,13 +171,23 @@ def run_self_healing(
         {"role": "system", "content": SYSTEM_PROMPT},
     ]
 
-    _print_header(project_root, max_attempts)
+    if render:
+        _print_header(project_root, max_attempts)
 
     # 用适配器包装 provider，兼容严格 API（如 DeepSeek）的格式要求
     adapted_provider = _ProviderAdapter(provider)
+    error_context = ""
 
     for attempt in range(1, max_attempts + 1):
-        console.print(Rule(f"[bold cyan]第 {attempt} 轮修复[/]", style="cyan"))
+        if render:
+            console.print(Rule(f"[bold cyan]第 {attempt} 轮修复[/]", style="cyan"))
+        emit_event(
+            event_sink,
+            RuntimeEventKind.RETRY if attempt > 1 else RuntimeEventKind.THINKING,
+            LifecycleStage.HEAL if attempt > 1 else LifecycleStage.UNDERSTAND,
+            f"第 {attempt} 轮修复",
+            {"attempt": attempt, "max_attempts": max_attempts},
+        )
 
         # ── 构造本轮用户消息 ────────────────────────────────
         if attempt == 1:
@@ -184,15 +201,28 @@ def run_self_healing(
 
         # ★ 核心：一次完整的 ReAct 循环
         # LLM 在此过程中自主调用 read_file / apply_patch / run_test
-        history = run_agent_loop(adapted_provider, user_msg, conversation_history=history)
+        history = run_agent_loop(
+            adapted_provider,
+            user_msg,
+            conversation_history=history,
+            event_sink=event_sink,
+            render=render,
+        )
 
         # ── 检测 LLM API 调用失败 ────────────────────────────
         # 如果 history 最后一条消息是 user（说明 LLM 没返回任何响应），
         # 意味着 API 调用失败，继续重试无意义，立即终止
         if history and history[-1].get("role") == "user":
-            console.print(
-                "[bold red]❌ LLM API 调用失败，终止自愈流程。[/]\n"
-                "[dim]请检查网络连接和 API Key 配置。[/]"
+            if render:
+                console.print(
+                    "[bold red]❌ LLM API 调用失败，终止自愈流程。[/]\n"
+                    "[dim]请检查网络连接和 API Key 配置。[/]"
+                )
+            emit_event(
+                event_sink,
+                RuntimeEventKind.FAILED,
+                LifecycleStage.HEAL,
+                "LLM API 调用失败，自愈流程终止",
             )
             return {"success": False, "attempts": attempt, "history": history}
 
@@ -200,13 +230,14 @@ def run_self_healing(
         test_passed, test_output = _extract_test_result(history)
 
         if test_passed:
-            console.print()
-            console.print(Panel(
-                f"[bold green]✅ 第 {attempt} 轮修复后测试通过！[/]\n\n"
-                f"{test_output}",
-                title="🎉 修复成功",
-                border_style="green",
-            ))
+            if render:
+                console.print()
+                console.print(Panel(
+                    f"[bold green]✅ 第 {attempt} 轮修复后测试通过！[/]\n\n"
+                    f"{test_output}",
+                    title="🎉 修复成功",
+                    border_style="green",
+                ))
             return {"success": True, "attempts": attempt, "history": history}
 
         # ── 失败：提取错误上下文 ────────────────────────────
@@ -216,21 +247,30 @@ def run_self_healing(
         error_context = _format_error_context(failure_info, attempt)
 
         # 打印失败信息
-        console.print()
-        console.print(Panel(
-            f"[bold red]❌ 测试未通过 ({failure_info['test_summary'].get('failed', '?')} 个失败)[/]\n\n"
-            f"{_format_error_summary(failure_info)}",
-            title="🔍 错误分析",
-            border_style="red",
-        ))
+        if render:
+            console.print()
+            console.print(Panel(
+                f"[bold red]❌ 测试未通过 ({failure_info['test_summary'].get('failed', '?')} 个失败)[/]\n\n"
+                f"{_format_error_summary(failure_info)}",
+                title="🔍 错误分析",
+                border_style="red",
+            ))
+        emit_event(
+            event_sink,
+            RuntimeEventKind.TEST_RESULT,
+            LifecycleStage.HEAL,
+            f"第 {attempt} 轮测试未通过",
+            {"failure_info": failure_info},
+        )
 
     # ── 超过最大轮次 ────────────────────────────────────────
-    console.print()
-    console.print(Panel(
-        f"[bold red]❌ 经过 {max_attempts} 轮修复仍未通过所有测试。[/]",
-        title="😞 修复失败",
-        border_style="red",
-    ))
+    if render:
+        console.print()
+        console.print(Panel(
+            f"[bold red]❌ 经过 {max_attempts} 轮修复仍未通过所有测试。[/]",
+            title="😞 修复失败",
+            border_style="red",
+        ))
     return {"success": False, "attempts": max_attempts, "history": history}
 
 

@@ -11,12 +11,16 @@ Requires-Dist: rich>=13.7.0
 Requires-Dist: pydantic-settings>=2.2.0
 Requires-Dist: python-dotenv>=1.0.0
 Requires-Dist: unidiff>=0.7.4
+Requires-Dist: textual<9,>=8.2
+Provides-Extra: deepagents
+Requires-Dist: deepagents<0.7,>=0.6; extra == "deepagents"
+Requires-Dist: langchain-openai<2,>=1.0; extra == "deepagents"
 
 # 🧠 CodeAegis — 编程课程智能助教与代码评测平台
 
-> **v0.4 持久化会话** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
+> **v0.4 第四棒完整交付** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
 
-CodeAegis 是一个面向编程课程教学的智能助教平台，基于 **纯原生 Python** 构建 ReAct（Reasoning + Acting）Agent 循环。经过四棒增量交付，当前已具备安全沙箱、补丁与测试自愈闭环，以及 SQLite 会话持久化能力。
+CodeAegis 是一个面向编程课程教学的智能助教平台。经过四棒增量交付，当前已具备安全 Harness、补丁与测试自愈闭环、SQLite 会话持久化、Self/DeepAgents 可插拔运行时，以及 Textual 任务控制大屏。
 
 ---
 
@@ -24,7 +28,7 @@ CodeAegis 是一个面向编程课程教学的智能助教平台，基于 **纯�
 
 | 模块 | 功能 | 说明 |
 |------|------|------|
-| 🤖 **ReAct 循环** | Reasoning + Acting 自主决策 | 纯原生 Python 实现，不使用任何第三方 Agent 框架（LangChain/AutoGen 等） |
+| 🤖 **ReAct 循环** | Reasoning + Acting 自主决策 | SelfRuntime 由纯原生 Python 实现；可按需切换 DeepAgentsRuntime |
 | 📁 **list_files** | 列出项目文件结构 | 树状展示，自动跳过 `.git`、`__pycache__` 等无关目录 |
 | 📖 **read_file** | 读取文件内容 | 支持 UTF-8/GBK 编码，带行号显示，含路径穿越安全防护 |
 | 🔍 **search_text** | 关键字全文搜索 | 递归搜索项目内所有文本文件，大小写不敏感，按文件分组展示匹配行 |
@@ -35,6 +39,9 @@ CodeAegis 是一个面向编程课程教学的智能助教平台，基于 **纯�
 | 💾 **SQLite 会话** | 对话状态持久化 | 自动保存 chat/run 消息，支持跨进程恢复 |
 | 🔎 **Trace 与审批审计** | 工具调用、结果与审批入库 | 保留完整 provider 消息，同时提供结构化查询表 |
 | ↩️ **resume** | 历史会话续接 | 支持会话列表、完整 ID 或唯一前缀恢复 |
+| 🔌 **双 Runtime** | Self / DeepAgents 可插拔运行时 | CLI 与 TUI 使用统一事件、历史和结果契约；DeepAgents 为可选依赖 |
+| 🖥️ **Textual TUI** | 四窗格任务控制大屏 | 项目树、任务流、验证反馈与 Diff 审查同屏联动，危险操作在原生弹窗中审批 |
+| 🧭 **证据链** | 理解 → 修改 → Diff → 测试 → 自愈 | Runtime 事件实时驱动阶段状态，宽屏与窄屏均可操作 |
 
 ---
 
@@ -47,6 +54,8 @@ CodeAegis 是一个面向编程课程教学的智能助教平台，基于 **纯�
 | **LLM SDK** | [OpenAI Python SDK](https://github.com/openai/openai-python) | 调用 DeepSeek/Qwen 等兼容接口 |
 | **配置** | [pydantic-settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/) + python-dotenv | 类型安全的配置加载 |
 | **终端渲染** | [Rich](https://rich.readthedocs.io/) | Markdown 渲染、彩色 Panel、Rule |
+| **TUI** | [Textual](https://textual.textualize.io/) | 响应式四窗格界面、Worker 与键盘操作 |
+| **增强 Runtime** | [Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview)（可选） | 通过同一安全工具契约接入框架运行时 |
 | **持久化** | Python `sqlite3` | 会话、消息、工具 Trace 与审批日志 |
 
 ---
@@ -58,13 +67,15 @@ myagent_project/
 ├── pyproject.toml               # 项目配置、依赖管理与 CLI 入口定义
 ├── README.md                    # 本文件
 ├── harness/                     # 安全策略、边界、审批与审计
-├── tests/                       # v0.4 持久化与 CLI 回归测试
+├── tests/                       # 会话、Runtime、CLI 与 TUI 回归测试
 └── myagent/
     ├── __init__.py              # 包初始化，版本号
-    ├── main.py                  # CLI 主入口 (chat / run / resume)
+    ├── main.py                  # CLI 主入口 (chat / run / resume / tui)
     ├── config.py                # 配置加载 (环境变量 / .env 读取)
     ├── sessions.py              # SQLite 会话与 Trace/审批持久化
     ├── self_healing_loop.py     # v0.3 自动修复与测试闭环
+    ├── runtimes/                # 统一契约、SelfRuntime 与 DeepAgentsRuntime
+    ├── tui/                     # Textual 应用、组件与响应式样式
     ├── providers/
     │   ├── __init__.py          # Provider 包导出
     │   ├── base.py              # BaseProvider 抽象基类
@@ -95,6 +106,9 @@ myagent_project/
 ```bash
 cd myagent_project
 pip install -e .
+
+# 可选：启用 DeepAgentsRuntime
+pip install -e ".[deepagents]"
 ```
 
 ### 2. 配置 API Key
@@ -139,6 +153,13 @@ myagent resume a1b2c3 -p /path/to/student/homework
 
 # 恢复后发送单条消息并退出
 myagent resume a1b2c3 -m "继续刚才的修复" -p /path/to/student/homework
+
+# 启动 V0.4 四窗格任务大屏
+myagent tui -p /path/to/student/homework
+
+# CLI 或 TUI 选择 DeepAgentsRuntime（需安装可选依赖）
+myagent run -r deepagents -p /path/to/student/homework "修复失败测试"
+myagent tui -r deepagents -p /path/to/student/homework
 ```
 
 ### 4. 交互命令
@@ -257,7 +278,7 @@ MIT License
 |------|------|
 | `classifier.py` | 风险分层工具治理（三级：SAFE / DANGEROUS / FORBIDDEN） |
 | `boundary.py` | 文件系统边界控制（`Path.resolve()` + `commonpath()` 防路径穿越） |
-| `approval.py` | 人工介入审批（Rich 红色 Panel + y/n 确认） |
+| `approval.py` | 人工介入审批（CLI Rich y/n + TUI 可注入审批处理器） |
 | `audit.py` | 审计日志（JSONL，敏感字段自动脱敏） |
 | `policy_engine.py` | 安全策略引擎（五关聚合入口） |
 | `sandbox.py` | 装饰器包装器（工具拦截注入） |
@@ -275,7 +296,7 @@ MIT License
 1. 文件系统边界控制  ← 路径越界直接阻断
 2. 命令内容检查      ← 19 条高危模式永久阻断（rm -rf, curl, ssh...）
 3. 权限分级治理      ← forbidden→阻断 / dangerous→审批 / safe→放行
-4. 人工审批          ← 终端 Rich 面板弹出 y/n
+4. 人工审批          ← CLI Rich y/n / TUI CHANGE GATE 原生弹窗
 5. 审计日志记录      ← JSONL 写入 audit.log
 ```
 
@@ -445,7 +466,7 @@ myagent run -p /tmp/demo_project "让 divide 函数在除零时返回 '除数不
 
 ---
 
-## v0.4 增量 — SQLite 持久化会话
+## v0.4 完整交付 — 持久化、双运行时与 Textual 任务大屏
 
 ### 能力范围
 
@@ -487,6 +508,40 @@ myagent run -p /tmp/demo_project "让 divide 函数在除零时返回 '除数不
 
 ---
 
+### 双运行时与 Textual 任务大屏
+
+### 统一 Runtime 契约
+
+- `SelfRuntime` 适配既有 ReAct 与自愈闭环，保持默认行为和前序工具契约。
+- `DeepAgentsRuntime` 使用可选依赖；未安装时给出 `pip install -e ".[deepagents]"` 的可操作提示。
+- 两个运行时统一产出生命周期事件与 `RuntimeResult`，CLI、TUI 和 SQLite 会话共享同一执行语义。
+- DeepAgents 只接收 `CODEAEGIS_TOOLS` 中已经过 Harness 包装的工具，不绕过边界、分级、审批或审计。
+
+### TUI 任务控制大屏
+
+```bash
+myagent tui [-p PROJECT] [-r self|deepagents] [-s SESSION_ID]
+```
+
+顶部证据轨以 `SCAN → PATCH → DIFF → TEST → HEAL` 呈现“理解 → 修改 → Diff → 测试 → 自愈”，下方四个工作窗格分别展示项目树、任务流、验证反馈和 Diff 审查。Runtime 在线程 Worker 中运行，危险写入和测试通过 `CHANGE GATE` 原生弹窗批准或拒绝，不再读取后台标准输入；事件时间按系统本地时区显示。小于 110 列进入紧凑布局，小于 76 列切换单列滚动布局。
+
+快捷键：`Y` 批准当前弹窗、`N` / `Esc` 拒绝，`Ctrl+X` 安全取消当前任务、`Ctrl+R` 重跑任务、`Ctrl+L` 清空证据面板、`F12` 保存 SVG 截图、`Ctrl+Q` 退出。每次任务沿用同一 SQLite 会话，支持从 CLI 或 `-s` 参数恢复。
+
+### V0.4 扩展变更文件
+
+| 文件 | 变更 |
+|------|------|
+| `myagent/runtimes/` | Runtime 抽象、事件模型、Self/DeepAgents 适配器与工厂 |
+| `myagent/tui/` | Textual 四窗格应用、证据轨、原生审批/取消、项目树、Diff 视图与响应式主题 |
+| `harness/approval.py` | 上下文级审批路由，保持 CLI y/n 并为 TUI 提供线程安全接入点 |
+| `myagent/main.py` | chat/run/resume 运行时选择与新增 `tui` 子命令 |
+| `myagent/agent_loop.py` | 可选事件回调与无渲染执行模式 |
+| `myagent/self_healing_loop.py` | 自愈阶段事件、重试反馈与无渲染模式 |
+| `tests/` | 双运行时契约、缺依赖降级和 TUI Worker/审批/取消/本地时间/持久化/响应式回归 |
+| `pyproject.toml` | 版本 0.4.0、Textual 依赖、DeepAgents 可选依赖与 TUI 样式打包 |
+
+---
+
 ## 📦 版本演进
 
 ```
@@ -499,5 +554,5 @@ v0.2 ── 安全加固 ── Harness 沙箱 + 写工具 + 命令执行
 v0.3 ── 自愈闭环 ── 补丁 + 测试 + 自动修复
   │
   ▼
-v0.4 ── 会话持久化 ── SQLite + Trace/审批 + resume
+v0.4 ── 第四棒完整交付 ── SQLite + resume + Self/DeepAgents Runtime + Textual TUI + 证据链
 ```

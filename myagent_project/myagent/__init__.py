@@ -11,6 +11,9 @@ v0.4 新增:
   - SQLite 会话、消息、工具轨迹与审批日志持久化
   - myagent resume 子命令 —— 列出并恢复历史会话
   - chat / run 全流程自动落盘与跨进程续接
+  - SelfRuntime / DeepAgentsRuntime 可插拔双运行时
+  - RuntimeEvent 五阶段证据链与统一结果契约
+  - myagent tui Textual 四窗格任务控制大屏
 """
 
 __version__ = "0.4.0"

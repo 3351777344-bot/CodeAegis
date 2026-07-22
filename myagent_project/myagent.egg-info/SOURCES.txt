@@ -23,6 +23,11 @@ myagent.egg-info/top_level.txt
 myagent/providers/__init__.py
 myagent/providers/base.py
 myagent/providers/deepseek.py
+myagent/runtimes/__init__.py
+myagent/runtimes/base.py
+myagent/runtimes/deepagents_runtime.py
+myagent/runtimes/factory.py
+myagent/runtimes/self_runtime.py
 myagent/tools/__init__.py
 myagent/tools/diff_renderer.py
 myagent/tools/exec_tools.py
@@ -32,6 +37,13 @@ myagent/tools/patch_tools.py
 myagent/tools/search_tools.py
 myagent/tools/test_tools.py
 myagent/tools/write_tools.py
+myagent/tui/__init__.py
+myagent/tui/app.py
+myagent/tui/codeaegis.tcss
+myagent/tui/widgets.py
 tests/test_agent_loop_history.py
+tests/test_approval.py
 tests/test_cli_sessions.py
+tests/test_runtimes.py
 tests/test_sessions.py
+tests/test_tui.py
