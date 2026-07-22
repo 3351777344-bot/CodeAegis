@@ -109,4 +109,51 @@ tools: dict[str, dict] = {
             },
         },
     },
+
+    # ── v0.3 新增：补丁与自愈工具 ──────────────────────────
+}
+
+# ── v0.3：注册新工具的安全等级（不修改 classifier.py） ──────
+from harness.classifier import register_tool, SecurityLevel
+register_tool("apply_patch", SecurityLevel.DANGEROUS)
+register_tool("run_test", SecurityLevel.DANGEROUS)
+
+# ── apply_patch — 应用 unified diff 补丁 ─────────────────────
+from myagent.tools.patch_tools import apply_patch
+tools["apply_patch"] = {
+    "func": harness_protect("apply_patch")(apply_patch),
+    "schema": {
+        "name": "apply_patch",
+        "description": "应用 unified diff 格式的代码补丁，做行级精准修改",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "diff_content": {
+                    "type": "string",
+                    "description": "unified diff 格式的补丁内容",
+                },
+            },
+            "required": ["diff_content"],
+        },
+    },
+}
+
+# ── run_test — 执行测试 ──────────────────────────────────────
+from myagent.tools.test_tools import run_test
+tools["run_test"] = {
+    "func": harness_protect("run_test")(run_test),
+    "schema": {
+        "name": "run_test",
+        "description": "执行测试命令（如 'python -m pytest'）并返回结构化结果",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "test_command": {
+                    "type": "string",
+                    "description": "测试命令，如 'pytest tests/ -v'",
+                },
+            },
+            "required": ["test_command"],
+        },
+    },
 }

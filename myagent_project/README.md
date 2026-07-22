@@ -203,3 +203,223 @@ tools = {
 ## 📄 License
 
 MIT License
+
+---
+
+# 📌 版本增量更新
+
+> 以下内容为 v0.2 / v0.3 增量追加，原始 v0.1 文档保持不变。
+
+---
+
+## v0.2 增量 — 安全控制沙箱 Harness
+
+> **概要**: 实现方案 B 架构中的 Product Harness Control Plane（安全控制层），在 Agent 运行时与底层工具之间建立完整安全阀门。
+
+### 新增 Harness 包 (`harness/`)
+
+全新安全控制层，与 `myagent/` 平级：
+
+| 文件 | 职责 |
+|------|------|
+| `classifier.py` | 风险分层工具治理（三级：SAFE / DANGEROUS / FORBIDDEN） |
+| `boundary.py` | 文件系统边界控制（`Path.resolve()` + `commonpath()` 防路径穿越） |
+| `approval.py` | 人工介入审批（Rich 红色 Panel + y/n 确认） |
+| `audit.py` | 审计日志（JSONL，敏感字段自动脱敏） |
+| `policy_engine.py` | 安全策略引擎（五关聚合入口） |
+| `sandbox.py` | 装饰器包装器（工具拦截注入） |
+
+### 新增工具
+
+| 工具 | 安全等级 | 文件 |
+|------|----------|------|
+| `write_file` | 🔴 dangerous | `myagent/tools/write_tools.py` |
+| `execute_command` | 🔴 dangerous | `myagent/tools/exec_tools.py` |
+
+### 五道安全关卡
+
+```text
+1. 文件系统边界控制  ← 路径越界直接阻断
+2. 命令内容检查      ← 19 条高危模式永久阻断（rm -rf, curl, ssh...）
+3. 权限分级治理      ← forbidden→阻断 / dangerous→审批 / safe→放行
+4. 人工审批          ← 终端 Rich 面板弹出 y/n
+5. 审计日志记录      ← JSONL 写入 audit.log
+```
+
+### 集成方式
+
+不修改 `agent_loop.py`，通过 `tools/__init__.py` 中的装饰器注入：
+
+```python
+# tools/__init__.py
+from harness.sandbox import harness_protect
+
+tools["write_file"] = {
+    "func": harness_protect("write_file")(write_file),
+    "schema": { "name": "write_file", ... },
+}
+```
+
+---
+
+## v0.3 增量 — 自愈闭环
+
+> **概要**: 代码补丁与自愈闭环 — 行级精准补丁应用、测试执行与失败归因分析、自动修复循环。
+
+### 新增模块
+
+| 文件 | 职责 |
+|------|------|
+| `myagent/self_healing_loop.py` | 自愈闭环协调器（最多 3 轮自动修复） |
+| `myagent/tools/patch_tools.py` | `apply_patch` — 行级精准补丁（unidiff） |
+| `myagent/tools/test_tools.py` | `run_test` — 测试执行与结构化结果解析 |
+| `myagent/tools/diff_renderer.py` | Unified Diff 高亮终端渲染 |
+| `myagent/tools/failure_analyzer.py` | 测试失败归因分析（错误类型/位置提取） |
+
+### 新增 CLI 子命令
+
+```bash
+myagent run "修复 calculator.py 的除零错误"
+# 启动自愈闭环：读代码 → 生成 diff → apply_patch → run_test → 归因 → 重试
+```
+
+### 快速上手：在项目中使用自愈闭环
+
+> 以下演示如何对第三方项目（如学生作业）执行自动修复。
+
+#### 1. 目标项目结构要求
+
+自愈闭环依赖测试驱动，被测项目需满足：
+
+```
+target_project/
+├── calculator.py            # 待修复源码（含 Bug）
+└── test_calculator.py       # pytest 测试（v0.3 自动发现并执行）
+```
+
+> 测试文件命名需遵循 `test_*.py` 或 `*_test.py` 模式，由 pytest 自动收集。
+
+#### 2. 运行自愈修复
+
+```bash
+# 方式一：直接传入问题描述，Agent 自动分析项目源码
+myagent run "修复除法逻辑，当除数为零时应返回 '除数不能为零'"
+
+# 方式二：指定待修复项目目录（不指定则默认 README 中的 PROJECT_ROOT）
+myagent run -p /path/to/student/homework "修复所有失败的测试用例"
+
+# 方式三：指定最大修复轮次（默认 3 轮）
+myagent run -a 5 "修复所有失败的测试用例"
+```
+
+#### 3. 自愈流程详解
+
+```
+$ myagent run "修复 calculator.py 的除零错误"
+
+🔍 第 1 轮 ──────────────────────────────
+  ① LLM 阅读 calculator.py + test_calculator.py
+  ② 生成 unified diff 补丁
+  ③ apply_patch 写入补丁
+  ④ run_test 执行 pytest
+  ── 失败 ❌  → failure_analyzer 归因分析
+     提取错误类型、断言位置、期望值 vs 实际值
+
+🔄 第 2 轮 ──────────────────────────────
+  ① 携带第 1 轮的失败上下文继续修复
+  ② 重新生成补丁
+  ③ apply_patch + run_test
+  ── 通过 ✅ → 输出最终 diff 摘要
+```
+
+> 最多自愈 3 轮。3 轮后仍未通过则输出失败报告，不继续死循环。
+
+#### 4. 相关配置项
+
+在 `.env` 或环境变量中可配置自愈闭环相关参数：
+
+| 环境变量 | 默认值 | 说明 |
+|----------|--------|------|
+| `MYAGENT_BYPASS_PROXY` | `true` | 是否绕过代理直连 LLM API（默认跳过系统代理） |
+| `REQUEST_TIMEOUT` | `60` | LLM 请求超时秒数 |
+
+#### 5. 完整示例
+
+```bash
+# 1️⃣ 准备一个带缺陷的项目
+mkdir -p /tmp/demo_project
+cat > /tmp/demo_project/calculator.py << 'EOF'
+def divide(a, b):
+    return a / b
+EOF
+
+cat > /tmp/demo_project/test_calculator.py << 'EOF'
+def test_divide_by_zero():
+    try:
+        divide(1, 0)
+        assert False, "应该抛出异常"
+    except ZeroDivisionError:
+        pass
+EOF
+
+# 2️⃣ 启动自愈修复
+myagent run -p /tmp/demo_project "让 divide 函数在除零时返回 '除数不能为零'，而非抛出异常"
+
+# 3️⃣ 观察输出 — Agent 会：读源码 → 读测试 → 生成补丁 → 应用 → 验证
+```
+
+### 变更文件
+
+| 文件 | 变更 |
+|------|------|
+| `myagent/__init__.py` | v0.1.0 → **v0.3.0** |
+| `myagent/main.py` | 新增 `run` 子命令 |
+| `myagent/tools/__init__.py` | 注册 `apply_patch` + `run_test`，调用 `register_tool()` |
+| `myagent/config.py` | *(前两棒已有 `BYPASS_PROXY`/`TIMEOUT`，v0.3 未修改)* |
+| `pyproject.toml` | 新增 `unidiff` 依赖，版本 → 0.3.0 |
+
+### 技术要点
+
+#### 补丁应用容错
+
+- **零上下文 Hunk 回退**：当 LLM 生成的 diff 包含无上下文行的 hunk（如 `@@ -10,1 +11,1 @@`），`unidiff` 解析失败时，`patch_tools.py` 自动降级为正则后备解析器 `_parse_diff_fallback()`，确保补丁仍可应用
+- **尾随上下文截断**：后备解析器通过 `_source_consumed` 计数器严格遵循 hunk 头中的 `source_length`，防止额外尾随行导致写入重复代码
+- **上下文行模糊匹配**：允许头尾空白差异，防止因注释/空格不一致导致补丁拒绝
+
+#### API 兼容性适配
+
+- **Provider 适配器** `_ProviderAdapter`（位于 `self_healing_loop.py`）：在调用真正 Provider 前拦截消息，自动给 assistant 消息补上 `tool_calls` 字段、给 tool_call 条目补上 `type:"function"`，兼容 DeepSeek 等对格式严格的 API
+- 适配器缓存上一轮的工具调用记录，即使历史消息中缺失也能恢复
+- 不修改 `agent_loop.py` 或 `providers/deepseek.py`，所有兼容逻辑收口在第三棒范围内
+
+#### 自愈流程鲁棒性
+
+- **LLM API 失败即终止**：当 `run_agent_loop()` 返回的历史最后一条是 user 消息（表示 LLM 无响应），自愈循环立即退出，不再浪费重试轮次
+- **测试结果精确提取**：`_extract_test_result()` 只匹配含 `exit_code` 的 `run_test` 结果，不再误将 `apply_patch` 的失败当测试失败
+- **最多 3 轮自动重试**：每轮携带上一轮的失败归因上下文（错误类型、出错文件行号），引导 LLM 精准修复
+
+#### 自愈闭环工作流程
+
+```
+第 1 轮修复 → LLM 阅读源码 + 测试
+           → 生成 unified diff 补丁
+           → apply_patch 应用
+           → run_test 验证
+           → 通过？✅ 结束
+           → 失败 → failure_analyzer 归因
+第 2 轮修复 → 携带错误上下文继续...
+```
+
+---
+
+## 📦 版本演进
+
+```
+v0.1 ── 骨架搭建 ── ReAct 循环 + 只读工具
+  │
+  ▼
+v0.2 ── 安全加固 ── Harness 沙箱 + 写工具 + 命令执行
+  │
+  ▼
+v0.3 ── 自愈闭环 ── 补丁 + 测试 + 自动修复
+```

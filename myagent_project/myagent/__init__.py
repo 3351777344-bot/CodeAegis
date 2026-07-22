@@ -1,11 +1,11 @@
-"""myagent — 编程课程智能助教与代码评测平台 v0.2
+"""myagent — 编程课程智能助教与代码评测平台 v0.3
 
-v0.2 新增:
-  - 安全控制沙箱 Harness（风险分层工具治理）
-  - 人工介入式变更审批
-  - 文件系统访问边界控制
-  - 可追溯代理执行轨迹（audit.log）
-  - write_file / execute_command 危险工具
+v0.3 新增:
+  - 行级精准补丁应用 (apply_patch / unidiff)
+  - Unified Diff 高亮渲染 (diff_renderer)
+  - 测试执行与结果解析 (run_test / failure_analyzer)
+  - 自愈闭环 (self_healing_loop) —— 自动修 Bug → 跑测试 → 归因 → 再修
+  - myagent run 子命令 —— 一键启动自动修复流程
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
