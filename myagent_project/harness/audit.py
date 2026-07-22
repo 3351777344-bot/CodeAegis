@@ -5,7 +5,6 @@
 """
 
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -71,6 +70,16 @@ def write_audit_log(
             f"  日志路径: {log_path}",
             file=sys.stderr,
         )
+
+    # v0.4: 当调用发生在持久化会话中时，同步镜像到 SQLite。
+    # 动态导入保持 Harness 与未来 Agent Runtime 解耦；镜像失败不得影响安全决策。
+    try:
+        from myagent.sessions import record_active_approval
+
+        record_active_approval(tool_name, arguments, status, detail)
+    except Exception as exc:
+        import sys
+        print(f"[harness] ⚠ SQLite 审计镜像失败: {exc}", file=sys.stderr)
 
 
 def read_audit_log(max_lines: int = 50) -> list[dict[str, Any]]:

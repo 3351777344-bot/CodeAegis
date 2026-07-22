@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "myagent"
-version = "0.3.0"
+version = "0.4.0"
 description = "编程课程智能助教与代码评测平台 — 本地优先的 CLI/TUI Coding Agent"
 readme = "README.md"
 license = {text = "MIT"}
@@ -16,6 +16,13 @@ dependencies = [
     "pydantic-settings>=2.2.0",
     "python-dotenv>=1.0.0",
     "unidiff>=0.7.4",
+    "textual>=8.2,<9",
+]
+
+[project.optional-dependencies]
+deepagents = [
+    "deepagents>=0.6,<0.7",
+    "langchain-openai>=1.0,<2",
 ]
 
 [project.scripts]
@@ -23,3 +30,7 @@ myagent = "myagent.main:app"
 
 [tool.setuptools.packages.find]
 where = ["."]
+exclude = ["tests*"]
+
+[tool.setuptools.package-data]
+"myagent.tui" = ["*.tcss"]

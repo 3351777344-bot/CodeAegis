@@ -1,0 +1,191 @@
+Screen {
+    background: #1C1B19;
+    color: #E8E3DA;
+    layout: vertical;
+}
+
+#mission-header {
+    height: 4;
+    padding: 0 2;
+    background: #1C1B19;
+    border-bottom: solid #6B493B;
+    content-align: left middle;
+}
+
+#evidence-rail {
+    height: 3;
+    padding: 1 2 0 2;
+    background: #1C1B19;
+    content-align: center middle;
+}
+
+#evidence-rail:focus {
+    background: #25221F;
+}
+
+#workspace {
+    height: 1fr;
+    layout: grid;
+    grid-size: 2 2;
+    grid-columns: 2fr 5fr;
+    grid-rows: 3fr 2fr;
+    grid-gutter: 1;
+    padding: 0 1;
+}
+
+.panel {
+    height: 100%;
+    background: #211F1C;
+    border: round #413C36;
+    padding: 0 1;
+}
+
+.panel:focus-within {
+    border: round #8C503C;
+}
+
+.panel-title {
+    height: 1;
+    color: #A49B8D;
+    text-style: bold;
+}
+
+#project-tree,
+#task-log,
+#verify-log,
+#diff-viewer {
+    height: 1fr;
+    background: transparent;
+    color: #E8E3DA;
+    scrollbar-color: #8C503C;
+    scrollbar-background: #24211E;
+}
+
+#project-tree > .directory-tree--extension {
+    color: #726C63;
+}
+
+#project-tree > .tree--guides,
+#project-tree > .tree--guides-hover {
+    color: #413C36;
+}
+
+#project-tree > .tree--cursor {
+    background: #352B26;
+    color: #E8E3DA;
+}
+
+#project-tree:focus > .tree--cursor {
+    background: #5B382C;
+    color: #F2EDE5;
+}
+
+#project-tree > .tree--highlight-line {
+    background: #2B2824;
+}
+
+#command-bar {
+    height: 3;
+    padding: 0 1;
+    background: #1C1B19;
+    align: left middle;
+}
+
+#task-prompt {
+    width: 8;
+    color: #D97757;
+    text-style: bold;
+    content-align: left middle;
+}
+
+#runtime-select {
+    width: 18;
+    margin-right: 1;
+}
+
+#mode-select {
+    width: 14;
+    margin-right: 1;
+}
+
+#task-input {
+    width: 1fr;
+    border: tall #413C36;
+    background: #211F1C;
+    color: #E8E3DA;
+}
+
+#task-input:focus {
+    border: tall #D97757;
+}
+
+#status-line {
+    height: 1;
+    padding: 0 2;
+    background: #1C1B19;
+    color: #A49B8D;
+}
+
+#status-line.tone-active {
+    color: #D97757;
+}
+
+#status-line.tone-passed {
+    color: #A6B68F;
+}
+
+#status-line.tone-failed {
+    color: #D36B5D;
+}
+
+#status-line.tone-warning {
+    color: #D6A15D;
+}
+
+Footer {
+    height: 1;
+    background: #1C1B19;
+    color: #A49B8D;
+}
+
+#workspace.compact {
+    grid-columns: 1fr 2fr;
+    grid-gutter: 0;
+    padding: 0;
+}
+
+#workspace.compact .panel {
+    border: solid #413C36;
+    padding: 0;
+}
+
+#workspace.narrow {
+    grid-size: 1 4;
+    grid-columns: 1fr;
+    grid-rows: 12 12 12 12;
+    overflow-y: auto;
+}
+
+#workspace.narrow .panel {
+    min-height: 12;
+}
+
+#command-bar.compact #runtime-select {
+    width: 14;
+}
+
+#command-bar.compact #mode-select {
+    width: 12;
+}
+
+#command-bar.narrow #task-prompt {
+    display: none;
+}
+
+#command-bar.narrow #runtime-select {
+    width: 12;
+}
+
+#command-bar.narrow #mode-select {
+    width: 12;
+}

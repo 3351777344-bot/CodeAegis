@@ -1,14 +1,38 @@
 """人工介入式变更审批 (Human-in-the-Loop Change Approval)
 
 当大模型请求调用危险工具时，在终端弹出审批提示，
-要求用户输入 y/n 确认后才能继续执行。
+要求用户确认后才能继续执行。CLI 默认读取 y/n；TUI 等宿主可在当前
+执行上下文中注入自己的审批界面，避免多个组件争抢标准输入。
 """
+
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from rich.console import Console
 from rich.panel import Panel
-from rich.text import Text
 
 console = Console()
+
+ApprovalHandler = Callable[[str, dict], bool]
+_approval_handler: ContextVar[ApprovalHandler | None] = ContextVar(
+    "codeaegis_approval_handler",
+    default=None,
+)
+
+
+@contextmanager
+def activate_approval_handler(handler: ApprovalHandler) -> Iterator[None]:
+    """Temporarily route dangerous-tool approvals to ``handler``.
+
+    Context-local routing keeps the existing CLI prompt intact while allowing a
+    Textual worker to wait on a modal decision without reading from stdin.
+    """
+    token = _approval_handler.set(handler)
+    try:
+        yield
+    finally:
+        _approval_handler.reset(token)
 
 
 def _truncate_value(value: str, max_len: int = 200) -> str:
@@ -29,6 +53,10 @@ def prompt_user_for_approval(tool_name: str, arguments: dict) -> bool:
     Returns:
         True 表示用户批准执行，False 表示用户拒绝。
     """
+    handler = _approval_handler.get()
+    if handler is not None:
+        return bool(handler(tool_name, arguments))
+
     # ── 格式化参数 ──────────────────────────────────────────────
     if arguments:
         args_lines = []
@@ -53,7 +81,7 @@ def prompt_user_for_approval(tool_name: str, arguments: dict) -> bool:
     while True:
         try:
             response = console.input(
-                "[bold red]是否允许执行？[/] \[y/n]: "
+                r"[bold red]是否允许执行？[/] \[y/n]: "
             ).strip().lower()
         except (EOFError, KeyboardInterrupt):
             console.print("\n[dim]输入中断，默认拒绝。[/]")

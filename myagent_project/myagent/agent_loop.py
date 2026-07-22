@@ -13,6 +13,13 @@ from rich.rule import Rule
 
 from myagent.config import get_settings
 from myagent.providers.base import BaseProvider
+from myagent.runtimes.base import (
+    EventSink,
+    LifecycleStage,
+    RuntimeEventKind,
+    emit_event,
+    stage_for_tool,
+)
 from myagent.tools import tools as TOOLS
 
 console = Console()
@@ -35,6 +42,8 @@ def run_agent_loop(
     user_message: str,
     *,
     conversation_history: list[dict[str, Any]] | None = None,
+    event_sink: EventSink | None = None,
+    render: bool = True,
 ) -> list[dict[str, Any]]:
     """执行 ReAct 循环，返回更新后的对话历史。
 
@@ -61,24 +70,59 @@ def run_agent_loop(
 
     for turn in range(1, settings.max_turns + 1):
         # ── 调用 LLM ──────────────────────────────────────────
+        emit_event(
+            event_sink,
+            RuntimeEventKind.THINKING,
+            LifecycleStage.UNDERSTAND,
+            f"模型推理 · 第 {turn} 轮",
+            {"turn": turn},
+        )
         try:
             response = provider.chat(history, tools=tool_schemas if tool_schemas else None)
         except RuntimeError as exc:
-            console.print(f"[bold red]❌ LLM 调用失败 (第 {turn} 轮):[/] {exc}")
+            if render:
+                console.print(f"[bold red]❌ LLM 调用失败 (第 {turn} 轮):[/] {exc}")
+            emit_event(
+                event_sink,
+                RuntimeEventKind.FAILED,
+                LifecycleStage.UNDERSTAND,
+                str(exc),
+                {"turn": turn},
+            )
             break
 
-        # ── 追加助手消息 ──────────────────────────────────────
-        assistant_msg: dict[str, Any] = {"role": "assistant", "content": response.get("content")}
+        tool_calls = response.get("tool_calls")
+
+        # ── 追加助手消息（保留完整工具调用，支持持久化恢复） ──
+        assistant_msg: dict[str, Any] = {
+            "role": "assistant",
+            "content": response.get("content"),
+        }
+        if tool_calls:
+            assistant_msg["tool_calls"] = [
+                {**tc, "type": tc.get("type", "function")}
+                for tc in tool_calls
+            ]
         history.append(assistant_msg)
 
+        if response.get("content"):
+            emit_event(
+                event_sink,
+                RuntimeEventKind.MESSAGE,
+                LifecycleStage.UNDERSTAND,
+                str(response["content"]),
+                {"turn": turn},
+            )
+
         # ── 没有 tool_calls → 最终回答 ───────────────────────
-        tool_calls = response.get("tool_calls")
         if not tool_calls:
-            _render_assistant(response.get("content") or "")
+            if render:
+                _render_assistant(response.get("content") or "")
             break
 
         # ── 有 tool_calls → 执行工具并追加结果 ───────────────
-        _render_tool_calls(tool_calls)
+        if render:
+            _render_tool_calls(tool_calls)
 
         for tc in tool_calls:
             tool_name = tc["function"]["name"]
@@ -90,6 +134,19 @@ def run_agent_loop(
             except json.JSONDecodeError:
                 tool_result = f"[错误] 工具参数 JSON 解析失败: {tool_args_str}"
             else:
+                stage = stage_for_tool(tool_name)
+                event_kind = (
+                    RuntimeEventKind.DIFF
+                    if tool_name == "apply_patch"
+                    else RuntimeEventKind.TOOL_CALL
+                )
+                emit_event(
+                    event_sink,
+                    event_kind,
+                    stage,
+                    f"调用 {tool_name}",
+                    {"tool": tool_name, "arguments": tool_args},
+                )
                 tool_result = _dispatch_tool(tool_name, tool_args)
 
             # 追加 tool 结果消息
@@ -99,12 +156,32 @@ def run_agent_loop(
                 "content": str(tool_result),
             })
 
-            _render_tool_result(tool_name, str(tool_result))
+            result_kind = (
+                RuntimeEventKind.TEST_RESULT
+                if tool_name == "run_test"
+                else RuntimeEventKind.TOOL_RESULT
+            )
+            emit_event(
+                event_sink,
+                result_kind,
+                stage_for_tool(tool_name),
+                f"{tool_name} 返回结果",
+                {"tool": tool_name, "result": str(tool_result)},
+            )
+            if render:
+                _render_tool_result(tool_name, str(tool_result))
     else:
         # 达到最大轮次仍未停止
-        console.print(
-            f"\n[bold yellow]⚠ 已达到最大轮次 ({settings.max_turns})，强制终止。[/]\n"
-            f"[dim]提示: 可通过环境变量 MAX_TURNS 调大上限。[/]"
+        if render:
+            console.print(
+                f"\n[bold yellow]⚠ 已达到最大轮次 ({settings.max_turns})，强制终止。[/]\n"
+                f"[dim]提示: 可通过环境变量 MAX_TURNS 调大上限。[/]"
+            )
+        emit_event(
+            event_sink,
+            RuntimeEventKind.FAILED,
+            LifecycleStage.HEAL,
+            f"达到最大轮次 {settings.max_turns}",
         )
 
     return history
