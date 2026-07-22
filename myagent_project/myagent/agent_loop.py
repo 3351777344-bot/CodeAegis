@@ -67,12 +67,21 @@ def run_agent_loop(
             console.print(f"[bold red]❌ LLM 调用失败 (第 {turn} 轮):[/] {exc}")
             break
 
-        # ── 追加助手消息 ──────────────────────────────────────
-        assistant_msg: dict[str, Any] = {"role": "assistant", "content": response.get("content")}
+        tool_calls = response.get("tool_calls")
+
+        # ── 追加助手消息（保留完整工具调用，支持持久化恢复） ──
+        assistant_msg: dict[str, Any] = {
+            "role": "assistant",
+            "content": response.get("content"),
+        }
+        if tool_calls:
+            assistant_msg["tool_calls"] = [
+                {**tc, "type": tc.get("type", "function")}
+                for tc in tool_calls
+            ]
         history.append(assistant_msg)
 
         # ── 没有 tool_calls → 最终回答 ───────────────────────
-        tool_calls = response.get("tool_calls")
         if not tool_calls:
             _render_assistant(response.get("content") or "")
             break

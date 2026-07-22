@@ -1,4 +1,4 @@
-"""myagent — 编程课程智能助教与代码评测平台 v0.3
+"""myagent — 编程课程智能助教与代码评测平台 v0.4
 
 v0.3 新增:
   - 行级精准补丁应用 (apply_patch / unidiff)
@@ -6,6 +6,11 @@ v0.3 新增:
   - 测试执行与结果解析 (run_test / failure_analyzer)
   - 自愈闭环 (self_healing_loop) —— 自动修 Bug → 跑测试 → 归因 → 再修
   - myagent run 子命令 —— 一键启动自动修复流程
+
+v0.4 新增:
+  - SQLite 会话、消息、工具轨迹与审批日志持久化
+  - myagent resume 子命令 —— 列出并恢复历史会话
+  - chat / run 全流程自动落盘与跨进程续接
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

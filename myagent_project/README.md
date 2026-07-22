@@ -1,12 +1,12 @@
 # 🧠 CodeAegis — 编程课程智能助教与代码评测平台
 
-> **v0.1 骨架搭建与数据扫描** — 本地优先的 CLI/TUI Coding Agent 平台
+> **v0.4 持久化会话** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
 
-CodeAegis 是一个面向编程课程教学的智能助教平台，基于 **纯原生 Python** 构建 ReAct（Reasoning + Acting）Agent 循环。它能够在本地项目中执行只读文件操作，并通过大语言模型为学生和教师提供代码理解、分析和答疑服务。本项目为**第一棒（骨架搭建阶段）**，后续将由团队协作完成代码评测、Sandbox 沙箱等高级功能。
+CodeAegis 是一个面向编程课程教学的智能助教平台，基于 **纯原生 Python** 构建 ReAct（Reasoning + Acting）Agent 循环。经过四棒增量交付，当前已具备安全沙箱、补丁与测试自愈闭环，以及 SQLite 会话持久化能力。
 
 ---
 
-## ✨ 当前已实现功能（v0.1）
+## ✨ 当前已实现功能（v0.4）
 
 | 模块 | 功能 | 说明 |
 |------|------|------|
@@ -17,7 +17,10 @@ CodeAegis 是一个面向编程课程教学的智能助教平台，基于 **纯�
 | 🔌 **多模型适配** | Provider 抽象层 | 基于 OpenAI SDK，默认对接 DeepSeek，通过环境变量一键切换至 Qwen/GPT 等兼容模型 |
 | 🎨 **Rich 美化输出** | 彩色控制台渲染 | Markdown 渲染、Panel 气泡面板、Rule 分隔线、工具调用实时展示 |
 | ⚙️ **配置管理** | pydantic-settings + .env | API Key / Base URL / 模型名 / 项目根目录 / 最大轮次 均可配置 |
-| 🛡️ **安全限制** | 只读 + 路径约束 | 本阶段严禁任何写文件或系统命令执行，文件读取锁定在项目根目录内 |
+| 🛡️ **安全 Harness** | 分级策略 + 路径边界 + 人工审批 | 危险写入/命令执行必须通过策略检查并留下审计记录 |
+| 💾 **SQLite 会话** | 对话状态持久化 | 自动保存 chat/run 消息，支持跨进程恢复 |
+| 🔎 **Trace 与审批审计** | 工具调用、结果与审批入库 | 保留完整 provider 消息，同时提供结构化查询表 |
+| ↩️ **resume** | 历史会话续接 | 支持会话列表、完整 ID 或唯一前缀恢复 |
 
 ---
 
@@ -30,6 +33,7 @@ CodeAegis 是一个面向编程课程教学的智能助教平台，基于 **纯�
 | **LLM SDK** | [OpenAI Python SDK](https://github.com/openai/openai-python) | 调用 DeepSeek/Qwen 等兼容接口 |
 | **配置** | [pydantic-settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/) + python-dotenv | 类型安全的配置加载 |
 | **终端渲染** | [Rich](https://rich.readthedocs.io/) | Markdown 渲染、彩色 Panel、Rule |
+| **持久化** | Python `sqlite3` | 会话、消息、工具 Trace 与审批日志 |
 
 ---
 
@@ -39,10 +43,14 @@ CodeAegis 是一个面向编程课程教学的智能助教平台，基于 **纯�
 myagent_project/
 ├── pyproject.toml               # 项目配置、依赖管理与 CLI 入口定义
 ├── README.md                    # 本文件
+├── harness/                     # 安全策略、边界、审批与审计
+├── tests/                       # v0.4 持久化与 CLI 回归测试
 └── myagent/
     ├── __init__.py              # 包初始化，版本号
-    ├── main.py                  # CLI 主入口 (myagent chat 交互 / 单次问答)
+    ├── main.py                  # CLI 主入口 (chat / run / resume)
     ├── config.py                # 配置加载 (环境变量 / .env 读取)
+    ├── sessions.py              # SQLite 会话与 Trace/审批持久化
+    ├── self_healing_loop.py     # v0.3 自动修复与测试闭环
     ├── providers/
     │   ├── __init__.py          # Provider 包导出
     │   ├── base.py              # BaseProvider 抽象基类
@@ -50,7 +58,9 @@ myagent_project/
     ├── tools/
     │   ├── __init__.py          # 统一导出 tools 字典（遵循 Handoff Contract）
     │   ├── file_tools.py        # list_files / read_file 只读文件工具
-    │   └── search_tools.py      # search_text 关键字搜索工具
+    │   ├── search_tools.py      # search_text 关键字搜索工具
+    │   ├── patch_tools.py       # Unified Diff 补丁应用
+    │   └── test_tools.py        # 测试执行与结果解析
     └── agent_loop.py            # 基础 ReAct 循环 (Reasoning + Acting)
 ```
 
@@ -106,6 +116,15 @@ myagent chat -m "请分析这个项目的代码架构"
 
 # 指定项目目录
 myagent chat -p /path/to/student/homework
+
+# 列出指定项目最近的持久化会话
+myagent resume --list -p /path/to/student/homework
+
+# 恢复会话（支持唯一 ID 前缀）
+myagent resume a1b2c3 -p /path/to/student/homework
+
+# 恢复后发送单条消息并退出
+myagent resume a1b2c3 -m "继续刚才的修复" -p /path/to/student/homework
 ```
 
 ### 4. 交互命令
@@ -208,7 +227,7 @@ MIT License
 
 # 📌 版本增量更新
 
-> 以下内容为 v0.2 / v0.3 增量追加，原始 v0.1 文档保持不变。
+> 以下内容为 v0.2 / v0.3 / v0.4 增量追加。
 
 ---
 
@@ -412,6 +431,48 @@ myagent run -p /tmp/demo_project "让 divide 函数在除零时返回 '除数不
 
 ---
 
+## v0.4 增量 — SQLite 持久化会话
+
+### 能力范围
+
+- `myagent chat` 和 `myagent run` 启动时自动创建会话，并打印可恢复的 12 位会话 ID。
+- provider 兼容消息以 JSON 原样保存；assistant 的 `tool_calls` 与 tool 结果可跨进程继续发送给模型。
+- 工具调用轨迹投影到 `tool_traces` 表，Harness 的 approved/blocked/rejected 决策同步镜像到 `approvals` 表。
+- `myagent resume --list` 列出最近会话，`myagent resume <ID或唯一前缀>` 恢复并继续对话。
+- `/clear` 同时清除当前会话的持久化消息与工具轨迹，但保留会话元数据和审批审计。
+
+### 数据位置与隐私
+
+每个被操作项目拥有独立数据库：
+
+```text
+<PROJECT_ROOT>/.codeaegis/sessions.db
+```
+
+`.codeaegis/`、SQLite WAL 文件和 `.env` 已加入 `.gitignore`，防止私密对话、审批参数或密钥被意外提交。审批参数中的 `api_key`、`token`、`password`、`secret` 与 `authorization` 会在入库前脱敏。
+
+### 数据模型
+
+| 表 | 用途 |
+|----|------|
+| `sessions` | 会话标题、模式（chat/run）、项目路径与时间戳 |
+| `messages` | 按序保存完整 provider 消息 JSON |
+| `tool_traces` | 工具名、参数、执行结果及状态 |
+| `approvals` | Harness 审批/阻断/拒绝记录 |
+
+### v0.4 变更文件
+
+| 文件 | 变更 |
+|------|------|
+| `myagent/sessions.py` | SQLite schema、会话 API、Trace 投影和活动会话上下文 |
+| `myagent/main.py` | chat/run 自动落盘，新增 `resume` 子命令 |
+| `myagent/agent_loop.py` | 完整保留 assistant `tool_calls`，保证恢复后的协议兼容性 |
+| `harness/audit.py` | best-effort 镜像审批日志到当前 SQLite 会话 |
+| `tests/` | 持久化、CLI 恢复、审计镜像与消息协议回归测试 |
+| `pyproject.toml` | 版本更新为 0.4.0（SQLite 使用 Python 标准库，无新增依赖） |
+
+---
+
 ## 📦 版本演进
 
 ```
@@ -422,4 +483,7 @@ v0.2 ── 安全加固 ── Harness 沙箱 + 写工具 + 命令执行
   │
   ▼
 v0.3 ── 自愈闭环 ── 补丁 + 测试 + 自动修复
+  │
+  ▼
+v0.4 ── 会话持久化 ── SQLite + Trace/审批 + resume
 ```

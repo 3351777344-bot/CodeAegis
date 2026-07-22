@@ -185,6 +185,14 @@ def run_self_healing_loop(task_description):
 - **可插拔代理运行时抽象 (Pluggable Agent Runtime Abstraction)**：设计 Runtime 基类，隔离出 SelfRuntime（前三棒实现的轻量闭环）和 DeepAgentsRuntime（接入外部复杂框架）。
 - **终端文本应用界面 (Terminal User Interface)**：使用 Textual/Rich 库开发多窗格终端交互界面。
 
+#### v0.4 冻结状态（组员 D）
+- [x] SQLite 持久化会话、完整消息与工具调用 Trace
+- [x] Harness 审批日志镜像入库（敏感参数脱敏）
+- [x] `myagent resume` 会话列表、ID 前缀解析与跨进程续接
+- [x] `chat` / `run` 自动落盘与回归测试
+- [ ] SelfRuntime / DeepAgentsRuntime 抽象（后续冻结版本）
+- [ ] Textual 多窗格 TUI（v1.0 验收范围）
+
 #### 2. TUI 主界面布局设计
 组员 D 负责把前三棒实现的底层接口包装进精美的 TUI 面板中：
 ```text

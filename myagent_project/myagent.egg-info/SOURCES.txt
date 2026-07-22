@@ -13,6 +13,7 @@ myagent/agent_loop.py
 myagent/config.py
 myagent/main.py
 myagent/self_healing_loop.py
+myagent/sessions.py
 myagent.egg-info/PKG-INFO
 myagent.egg-info/SOURCES.txt
 myagent.egg-info/dependency_links.txt
@@ -31,3 +32,6 @@ myagent/tools/patch_tools.py
 myagent/tools/search_tools.py
 myagent/tools/test_tools.py
 myagent/tools/write_tools.py
+tests/test_agent_loop_history.py
+tests/test_cli_sessions.py
+tests/test_sessions.py
