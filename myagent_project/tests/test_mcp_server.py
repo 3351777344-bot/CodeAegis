@@ -7,6 +7,8 @@ from myagent.mcp_server import MCP_TOOL_NAMES, mcp_analyze_python_ast
 def test_mcp_surface_is_read_only():
     assert "analyze_python_ast" in MCP_TOOL_NAMES
     assert "find_python_symbol" in MCP_TOOL_NAMES
+    assert "analyze_code_structure" in MCP_TOOL_NAMES
+    assert "find_code_symbol" in MCP_TOOL_NAMES
     assert "write_file" not in MCP_TOOL_NAMES
     assert "execute_command" not in MCP_TOOL_NAMES
     assert "run_test" not in MCP_TOOL_NAMES

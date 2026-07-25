@@ -1,4 +1,4 @@
-"""myagent — 编程课程智能助教与代码评测平台 v0.8
+"""myagent — 编程课程智能助教与代码评测平台 v0.9
 
 v0.3 新增:
   - 行级精准补丁应用 (apply_patch / unidiff)
@@ -31,6 +31,10 @@ v0.7 新增:
 v0.8 新增:
   - CloudExecutionBackend 与版本化 Job API
   - 脱敏、限额、完整性校验的项目快照上传
+
+v0.9 新增:
+  - Tree-sitter 多语言统一结构分析
+  - Python、JavaScript/TypeScript、Java、C/C++ 跨语言符号检索
 """
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"

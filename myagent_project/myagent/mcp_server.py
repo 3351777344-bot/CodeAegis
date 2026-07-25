@@ -19,6 +19,8 @@ MCP_TOOL_NAMES = (
     "search_text",
     "analyze_python_ast",
     "find_python_symbol",
+    "analyze_code_structure",
+    "find_code_symbol",
 )
 
 
@@ -61,6 +63,25 @@ def mcp_find_python_symbol(
     )
 
 
+def mcp_analyze_code_structure(path: str, language: str = "") -> str:
+    """使用统一 Tree-sitter 契约分析多语言源代码。"""
+    return _dispatch("analyze_code_structure", path=path, language=language)
+
+
+def mcp_find_code_symbol(
+    symbol: str,
+    path: str = "",
+    language: str = "",
+) -> str:
+    """跨支持语言精确查找符号定义。"""
+    return _dispatch(
+        "find_code_symbol",
+        symbol=symbol,
+        path=path,
+        language=language,
+    )
+
+
 def create_server():
     """Create the FastMCP server, keeping the SDK an optional dependency."""
     try:
@@ -82,6 +103,8 @@ def create_server():
     server.add_tool(mcp_search_text, name="search_text")
     server.add_tool(mcp_analyze_python_ast, name="analyze_python_ast")
     server.add_tool(mcp_find_python_symbol, name="find_python_symbol")
+    server.add_tool(mcp_analyze_code_structure, name="analyze_code_structure")
+    server.add_tool(mcp_find_code_symbol, name="find_code_symbol")
     return server
 
 

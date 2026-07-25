@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "myagent"
-version = "0.8.0"
+version = "0.9.0"
 description = "编程课程智能助教与代码评测平台 — 本地优先的 CLI/TUI Coding Agent"
 readme = "README.md"
 license = {text = "MIT"}
@@ -29,6 +29,15 @@ mcp = [
 ]
 dev = [
     "pytest>=8,<10",
+]
+syntax = [
+    "tree-sitter>=0.26,<0.27",
+    "tree-sitter-python>=0.25,<0.26",
+    "tree-sitter-javascript>=0.25,<0.26",
+    "tree-sitter-typescript>=0.23,<0.24",
+    "tree-sitter-java>=0.23,<0.24",
+    "tree-sitter-c>=0.24,<0.25",
+    "tree-sitter-cpp>=0.23,<0.24",
 ]
 
 [project.scripts]

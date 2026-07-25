@@ -73,6 +73,8 @@ Docker 能显著降低风险，但不等于完整的恶意代码沙箱。公网�
 - `search_text`
 - `analyze_python_ast`
 - `find_python_symbol`
+- `analyze_code_structure`
+- `find_code_symbol`
 
 没有导出 `write_file`、`apply_patch`、`execute_command` 和 `run_test`。原因是现有危险工具使用交互式 y/n 审批，而 stdio 同时承载 MCP 协议，直接弹出终端审批既可能破坏协议，也无法证明批准来自正确的 MCP 用户。
 

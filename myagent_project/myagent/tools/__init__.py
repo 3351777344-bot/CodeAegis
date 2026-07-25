@@ -215,3 +215,60 @@ tools["find_python_symbol"] = {
         },
     },
 }
+
+# ── v0.9：Tree-sitter 多语言结构工具 ────────────────────────
+from myagent.tools.syntax_tools import analyze_code_structure, find_code_symbol  # noqa: E402
+
+register_tool("analyze_code_structure", SecurityLevel.SAFE)
+register_tool("find_code_symbol", SecurityLevel.SAFE)
+
+tools["analyze_code_structure"] = {
+    "func": harness_protect("analyze_code_structure")(analyze_code_structure),
+    "schema": {
+        "name": "analyze_code_structure",
+        "description": (
+            "使用 Tree-sitter 分析 Python、JavaScript/TypeScript、Java、C/C++，"
+            "返回统一的符号、导入和语法错误结构；不会执行目标代码"
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "项目内源代码文件相对路径",
+                },
+                "language": {
+                    "type": "string",
+                    "description": "可选语言覆盖：python/javascript/typescript/tsx/java/c/cpp",
+                    "default": "",
+                },
+            },
+            "required": ["path"],
+        },
+    },
+}
+
+tools["find_code_symbol"] = {
+    "func": harness_protect("find_code_symbol")(find_code_symbol),
+    "schema": {
+        "name": "find_code_symbol",
+        "description": "跨多种语言精确查找类、接口、函数、方法等符号定义",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "symbol": {"type": "string", "description": "精确符号名称"},
+                "path": {
+                    "type": "string",
+                    "description": "可选文件或目录范围，默认整个项目",
+                    "default": "",
+                },
+                "language": {
+                    "type": "string",
+                    "description": "可选语言过滤",
+                    "default": "",
+                },
+            },
+            "required": ["symbol"],
+        },
+    },
+}

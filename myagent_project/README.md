@@ -1,12 +1,12 @@
 # 🧠 CodeAegis — 编程课程智能助教与代码评测平台
 
-> **v0.8 Cloud Execution** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
+> **v0.9 Multi-language AST** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
 
 CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量交付，当前已具备安全 Harness、补丁与测试自愈闭环、SQLite 会话持久化、Self/DeepAgents 可插拔运行时、Textual 任务控制大屏，以及只读 AST/MCP 代码理解能力。
 
 ---
 
-## ✨ 当前已实现功能（v0.8）
+## ✨ 当前已实现功能（v0.9）
 
 | 模块 | 功能 | 说明 |
 |------|------|------|
@@ -15,10 +15,11 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量�
 | 📖 **read_file** | 读取文件内容 | 支持 UTF-8/GBK 编码，带行号显示，含路径穿越安全防护 |
 | 🔍 **search_text** | 关键字全文搜索 | 递归搜索项目内所有文本文件，大小写不敏感，按文件分组展示匹配行 |
 | 🌳 **Python AST** | 结构分析与符号查找 | 不导入、不执行目标模块，提取类、函数、参数、装饰器、导入与源码位置 |
-| 🔗 **MCP Tools** | 标准 stdio 工具服务 | 复用 Harness 导出 5 个只读工具，可接入支持 MCP 的 Host |
+| 🔗 **MCP Tools** | 标准 stdio 工具服务 | 复用 Harness 导出 7 个只读工具，可接入支持 MCP 的 Host |
 | 📦 **ExecutionBackend** | Local / Docker 可插拔执行 | 可信项目可本地运行；未知代码可在一次性受限容器中测试 |
 | 🔌 **MCP Host** | 外部 stdio / HTTP 工具接入 | 默认关闭、逐工具白名单、风险映射、命名空间隔离和 Harness 审批 |
 | ☁️ **Cloud Execution** | 云 Docker Job API 与参考 Worker | 脱敏项目快照、HTTPS/Bearer 鉴权、轮询/取消和远端容器执行 |
+| 🌐 **多语言 AST** | Tree-sitter 统一结构契约 | Python、JS/TS、Java、C/C++ 的符号、导入、语法错误和跨语言检索 |
 | 🔌 **多模型适配** | Provider 抽象层 | 基于 OpenAI SDK，默认对接 DeepSeek，通过环境变量一键切换至 Qwen/GPT 等兼容模型 |
 | 🎨 **Rich 美化输出** | 彩色控制台渲染 | Markdown 渲染、Panel 气泡面板、Rule 分隔线、工具调用实时展示 |
 | ⚙️ **配置管理** | pydantic-settings + .env | API Key / Base URL / 模型名 / 项目根目录 / 最大轮次 均可配置 |
@@ -80,6 +81,7 @@ myagent_project/
     │   ├── file_tools.py        # list_files / read_file 只读文件工具
     │   ├── search_tools.py      # search_text 关键字搜索工具
     │   ├── ast_tools.py         # AST 结构分析与符号检索
+    │   ├── syntax_tools.py      # Tree-sitter 多语言结构与符号工具
     │   ├── patch_tools.py       # Unified Diff 补丁应用
     │   └── test_tools.py        # 测试执行与结果解析
     └── agent_loop.py            # 基础 ReAct 循环 (Reasoning + Acting)
@@ -134,8 +136,9 @@ MCP Host 的等价配置示例：
 }
 ```
 
-当前开放 `list_files`、`read_file`、`search_text`、`analyze_python_ast` 和
-`find_python_symbol`。变更、命令和测试工具不会通过 stdio 暴露，避免绕过交互审批。
+当前开放 `list_files`、`read_file`、`search_text`、`analyze_python_ast`、
+`find_python_symbol`、`analyze_code_structure` 和 `find_code_symbol`。
+变更、命令和测试工具不会通过 stdio 暴露，避免绕过交互审批。
 Docker 适用边界与后续 Execution Backend 方案见
 [`docs/architecture-v0.5.md`](docs/architecture-v0.5.md)。
 
@@ -228,6 +231,25 @@ CLOUD_POLL_INTERVAL=0.5
 并校验源码大小及归档 SHA-256。参考 Worker 仍会把命令放入一次性 Docker
 容器，不会在 HTTP API 进程中直接执行。完整协议见
 [`docs/cloud-execution-api.md`](docs/cloud-execution-api.md)。
+
+### 启用多语言 AST
+
+Python 专用 `analyze_python_ast` / `find_python_symbol` 使用标准库，始终可用。
+多语言工具需要安装官方 Tree-sitter 及各语言预编译解析器：
+
+```powershell
+pip install -e ".[syntax]"
+```
+
+新增工具：
+
+- `analyze_code_structure(path, language="")`
+- `find_code_symbol(symbol, path="", language="")`
+
+支持 `.py`、`.js/.jsx/.mjs/.cjs`、`.ts/.tsx`、`.java`、`.c/.h` 和
+`.cc/.cpp/.cxx/.hpp`。所有语言返回统一的
+`language/symbols/imports/syntax_errors/has_errors` 契约。`.h` 默认按 C
+解析，C++ 头文件可以显式传入 `language="cpp"`。
 
 ### 2. 配置 API Key
 
@@ -682,4 +704,19 @@ v0.3 ── 自愈闭环 ── 补丁 + 测试 + 自动修复
   │
   ▼
 v0.4 ── 第四棒完整交付 ── SQLite + resume + Self/DeepAgents Runtime + Textual TUI + 证据链
+  │
+  ▼
+v0.5.1 ── Python AST + 只读 MCP Server + DeepSeek V4 Flash
+  │
+  ▼
+v0.6 ── Local / Docker ExecutionBackend
+  │
+  ▼
+v0.7 ── 外部 MCP Host + 工具风险治理
+  │
+  ▼
+v0.8 ── CloudExecutionBackend + 云 Docker Worker
+  │
+  ▼
+v0.9 ── Tree-sitter 多语言 AST + 跨语言符号检索
 ```
