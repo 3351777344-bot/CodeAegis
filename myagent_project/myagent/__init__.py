@@ -1,4 +1,4 @@
-"""myagent — 编程课程智能助教与代码评测平台 v0.6
+"""myagent — 编程课程智能助教与代码评测平台 v0.7
 
 v0.3 新增:
   - 行级精准补丁应用 (apply_patch / unidiff)
@@ -23,6 +23,10 @@ v0.5.1 新增:
 v0.6 新增:
   - Local / Docker 可插拔 ExecutionBackend
   - 一次性非 root Docker 工作区、断网、资源与权限限制
+
+v0.7 新增:
+  - stdio / Streamable HTTP 外部 MCP Client/Host
+  - 外部工具显式白名单、风险映射与 Harness 治理
 """
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"

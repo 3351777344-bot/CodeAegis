@@ -77,6 +77,11 @@ class Settings(BaseSettings):
     docker_cpus: str = "1.0"
     docker_pids_limit: int = 128
 
+    # ── External MCP Host ────────────────────────────────────────
+    mcp_external_enabled: bool = False
+    mcp_config_file: str = ".codeaegis/mcp.json"
+    mcp_timeout: int = 30
+
     # ── 网络 ─────────────────────────────────────────────────────
     bypass_proxy: bool = Field(
         default=os.getenv("MYAGENT_BYPASS_PROXY", "1") not in ("0", "false", "False", "no"),

@@ -1,12 +1,12 @@
 # 🧠 CodeAegis — 编程课程智能助教与代码评测平台
 
-> **v0.6 ExecutionBackend** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
+> **v0.7 MCP Host** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
 
 CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量交付，当前已具备安全 Harness、补丁与测试自愈闭环、SQLite 会话持久化、Self/DeepAgents 可插拔运行时、Textual 任务控制大屏，以及只读 AST/MCP 代码理解能力。
 
 ---
 
-## ✨ 当前已实现功能（v0.6）
+## ✨ 当前已实现功能（v0.7）
 
 | 模块 | 功能 | 说明 |
 |------|------|------|
@@ -17,6 +17,7 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量�
 | 🌳 **Python AST** | 结构分析与符号查找 | 不导入、不执行目标模块，提取类、函数、参数、装饰器、导入与源码位置 |
 | 🔗 **MCP Tools** | 标准 stdio 工具服务 | 复用 Harness 导出 5 个只读工具，可接入支持 MCP 的 Host |
 | 📦 **ExecutionBackend** | Local / Docker 可插拔执行 | 可信项目可本地运行；未知代码可在一次性受限容器中测试 |
+| 🔌 **MCP Host** | 外部 stdio / HTTP 工具接入 | 默认关闭、逐工具白名单、风险映射、命名空间隔离和 Harness 审批 |
 | 🔌 **多模型适配** | Provider 抽象层 | 基于 OpenAI SDK，默认对接 DeepSeek，通过环境变量一键切换至 Qwen/GPT 等兼容模型 |
 | 🎨 **Rich 美化输出** | 彩色控制台渲染 | Markdown 渲染、Panel 气泡面板、Rule 分隔线、工具调用实时展示 |
 | ⚙️ **配置管理** | pydantic-settings + .env | API Key / Base URL / 模型名 / 项目根目录 / 最大轮次 均可配置 |
@@ -64,6 +65,7 @@ myagent_project/
     ├── sessions.py              # SQLite 会话与 Trace/审批持久化
     ├── self_healing_loop.py     # v0.3 自动修复与测试闭环
     ├── mcp_server.py            # v0.5 只读 MCP stdio 适配层
+    ├── mcp_host/                # v0.7 外部 MCP Client、配置与工具注册
     ├── execution/               # v0.6 Local / Docker 执行后端
     ├── runtimes/                # 统一契约、SelfRuntime 与 DeepAgentsRuntime
     ├── tui/                     # Textual 应用、组件与响应式样式
@@ -156,6 +158,48 @@ DOCKER_PIDS_LIMIT=128
 
 Docker 后端会复制一份临时工作区，在非 root、断网、只读根文件系统、
 能力全部移除且带资源限制的一次性容器中运行；原始项目目录不会被容器写回。
+
+### 接入外部 MCP Tools
+
+外部 MCP 默认关闭。先安装可选依赖并复制配置模板：
+
+```powershell
+pip install -e ".[mcp]"
+New-Item -ItemType Directory -Force .codeaegis
+Copy-Item mcp.example.json .codeaegis/mcp.json
+```
+
+每个远端工具必须在配置中显式声明：
+
+```json
+{
+  "servers": {
+    "course_tools": {
+      "transport": "stdio",
+      "command": "python",
+      "args": ["-m", "course_mcp_server"],
+      "tools": {
+        "lookup_assignment": "safe",
+        "publish_grade": "dangerous",
+        "delete_course": "forbidden"
+      }
+    }
+  }
+}
+```
+
+然后启用：
+
+```env
+MCP_EXTERNAL_ENABLED=1
+MCP_CONFIG_FILE=.codeaegis/mcp.json
+MCP_TIMEOUT=30
+```
+
+注册后的名称带服务器命名空间，例如
+`mcp_course_tools_lookup_assignment`。`dangerous` 工具仍需人工批准，
+`forbidden` 工具不会进入模型上下文。启用 stdio Server 会执行配置中的本地
+`command`，因此配置文件应视为可执行代码，只能接入可信服务器。
 
 ### 2. 配置 API Key
 
@@ -280,6 +324,9 @@ tools = {
 | `EXECUTION_BACKEND` | `local` | 命令与测试执行后端：`local` / `docker` |
 | `EXECUTION_TIMEOUT` | `30` | 单次执行超时秒数 |
 | `DOCKER_IMAGE` | `python:3.11-slim` | Docker 执行镜像 |
+| `MCP_EXTERNAL_ENABLED` | `false` | 是否加载项目内外部 MCP 配置 |
+| `MCP_CONFIG_FILE` | `.codeaegis/mcp.json` | MCP Server 与工具白名单配置 |
+| `MCP_TIMEOUT` | `30` | MCP 发现和调用超时秒数 |
 
 ---
 
