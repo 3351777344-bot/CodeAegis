@@ -82,6 +82,12 @@ class Settings(BaseSettings):
     mcp_config_file: str = ".codeaegis/mcp.json"
     mcp_timeout: int = 30
 
+    # ── Cloud Execution ──────────────────────────────────────────
+    cloud_execution_url: str = ""
+    cloud_execution_token: str = ""
+    cloud_max_upload_mb: int = 20
+    cloud_poll_interval: float = 0.5
+
     # ── 网络 ─────────────────────────────────────────────────────
     bypass_proxy: bool = Field(
         default=os.getenv("MYAGENT_BYPASS_PROXY", "1") not in ("0", "false", "False", "no"),

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "myagent"
-version = "0.7.0"
+version = "0.8.0"
 description = "编程课程智能助教与代码评测平台 — 本地优先的 CLI/TUI Coding Agent"
 readme = "README.md"
 license = {text = "MIT"}
@@ -34,6 +34,7 @@ dev = [
 [project.scripts]
 myagent = "myagent.main:app"
 codeaegis-mcp = "myagent.mcp_server:main"
+codeaegis-cloud-worker = "myagent.cloud_worker:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

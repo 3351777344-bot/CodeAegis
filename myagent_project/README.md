@@ -1,12 +1,12 @@
 # 🧠 CodeAegis — 编程课程智能助教与代码评测平台
 
-> **v0.7 MCP Host** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
+> **v0.8 Cloud Execution** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
 
 CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量交付，当前已具备安全 Harness、补丁与测试自愈闭环、SQLite 会话持久化、Self/DeepAgents 可插拔运行时、Textual 任务控制大屏，以及只读 AST/MCP 代码理解能力。
 
 ---
 
-## ✨ 当前已实现功能（v0.7）
+## ✨ 当前已实现功能（v0.8）
 
 | 模块 | 功能 | 说明 |
 |------|------|------|
@@ -18,6 +18,7 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量�
 | 🔗 **MCP Tools** | 标准 stdio 工具服务 | 复用 Harness 导出 5 个只读工具，可接入支持 MCP 的 Host |
 | 📦 **ExecutionBackend** | Local / Docker 可插拔执行 | 可信项目可本地运行；未知代码可在一次性受限容器中测试 |
 | 🔌 **MCP Host** | 外部 stdio / HTTP 工具接入 | 默认关闭、逐工具白名单、风险映射、命名空间隔离和 Harness 审批 |
+| ☁️ **Cloud Execution** | 云 Docker Job API 与参考 Worker | 脱敏项目快照、HTTPS/Bearer 鉴权、轮询/取消和远端容器执行 |
 | 🔌 **多模型适配** | Provider 抽象层 | 基于 OpenAI SDK，默认对接 DeepSeek，通过环境变量一键切换至 Qwen/GPT 等兼容模型 |
 | 🎨 **Rich 美化输出** | 彩色控制台渲染 | Markdown 渲染、Panel 气泡面板、Rule 分隔线、工具调用实时展示 |
 | ⚙️ **配置管理** | pydantic-settings + .env | API Key / Base URL / 模型名 / 项目根目录 / 最大轮次 均可配置 |
@@ -67,6 +68,7 @@ myagent_project/
     ├── mcp_server.py            # v0.5 只读 MCP stdio 适配层
     ├── mcp_host/                # v0.7 外部 MCP Client、配置与工具注册
     ├── execution/               # v0.6 Local / Docker 执行后端
+    ├── cloud_worker.py          # v0.8 云 Docker Job API 参考 Worker
     ├── runtimes/                # 统一契约、SelfRuntime 与 DeepAgentsRuntime
     ├── tui/                     # Textual 应用、组件与响应式样式
     ├── providers/
@@ -201,6 +203,32 @@ MCP_TIMEOUT=30
 `forbidden` 工具不会进入模型上下文。启用 stdio Server 会执行配置中的本地
 `command`，因此配置文件应视为可执行代码，只能接入可信服务器。
 
+### 使用云 Docker Backend
+
+云执行采用与模型供应商解耦的 Job API。先在安装 Docker 的云主机启动参考 Worker：
+
+```powershell
+$env:CODEAEGIS_WORKER_TOKEN="replace-with-long-random-token"
+$env:CODEAEGIS_WORKER_HOST="127.0.0.1"
+$env:CODEAEGIS_WORKER_PORT="8765"
+codeaegis-cloud-worker
+```
+
+远程部署必须在 Worker 前配置 HTTPS 反向代理。CodeAegis 客户端配置：
+
+```env
+EXECUTION_BACKEND=cloud
+CLOUD_EXECUTION_URL=https://runner.example.com
+CLOUD_EXECUTION_TOKEN=replace-with-long-random-token
+CLOUD_MAX_UPLOAD_MB=20
+CLOUD_POLL_INTERVAL=0.5
+```
+
+上传前会排除 `.env`、私钥、证书、Git、虚拟环境、运行时状态和符号链接，
+并校验源码大小及归档 SHA-256。参考 Worker 仍会把命令放入一次性 Docker
+容器，不会在 HTTP API 进程中直接执行。完整协议见
+[`docs/cloud-execution-api.md`](docs/cloud-execution-api.md)。
+
 ### 2. 配置 API Key
 
 方式一：环境变量（推荐）
@@ -321,12 +349,15 @@ tools = {
 | `MODEL_NAME` | `deepseek-v4-flash` | 模型名称 |
 | `PROJECT_ROOT` | 当前工作目录 | 项目根目录路径 |
 | `MAX_TURNS` | `15` | ReAct 最大推理轮次 |
-| `EXECUTION_BACKEND` | `local` | 命令与测试执行后端：`local` / `docker` |
+| `EXECUTION_BACKEND` | `local` | 命令与测试执行后端：`local` / `docker` / `cloud` |
 | `EXECUTION_TIMEOUT` | `30` | 单次执行超时秒数 |
 | `DOCKER_IMAGE` | `python:3.11-slim` | Docker 执行镜像 |
 | `MCP_EXTERNAL_ENABLED` | `false` | 是否加载项目内外部 MCP 配置 |
 | `MCP_CONFIG_FILE` | `.codeaegis/mcp.json` | MCP Server 与工具白名单配置 |
 | `MCP_TIMEOUT` | `30` | MCP 发现和调用超时秒数 |
+| `CLOUD_EXECUTION_URL` | 空 | 云 Worker HTTPS 地址 |
+| `CLOUD_EXECUTION_TOKEN` | 空 | 云 Worker Bearer Token |
+| `CLOUD_MAX_UPLOAD_MB` | `20` | 上传前源码总大小限制 |
 
 ---
 

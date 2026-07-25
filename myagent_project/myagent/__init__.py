@@ -1,4 +1,4 @@
-"""myagent — 编程课程智能助教与代码评测平台 v0.7
+"""myagent — 编程课程智能助教与代码评测平台 v0.8
 
 v0.3 新增:
   - 行级精准补丁应用 (apply_patch / unidiff)
@@ -27,6 +27,10 @@ v0.6 新增:
 v0.7 新增:
   - stdio / Streamable HTTP 外部 MCP Client/Host
   - 外部工具显式白名单、风险映射与 Harness 治理
+
+v0.8 新增:
+  - CloudExecutionBackend 与版本化 Job API
+  - 脱敏、限额、完整性校验的项目快照上传
 """
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"

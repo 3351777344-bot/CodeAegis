@@ -258,5 +258,6 @@ def run_self_healing_loop(task_description):
 - 后续将 `execute_command` / `run_test` 抽象为 Local 与 Docker 两种可插拔 Execution Backend。
 - v0.6 已完成 Local / Docker Execution Backend；Docker 后端使用一次性临时工作区、非 root、断网和资源限制。
 - v0.7 已完成外部 MCP Host；stdio/Streamable HTTP 工具默认关闭并通过显式白名单映射到 Harness 风险等级。
+- v0.8 已完成 CloudExecutionBackend、版本化 Job API 和参考云 Docker Worker，模型供应商与执行基础设施保持解耦。
 
 详细决策见 `myagent_project/docs/architecture-v0.5.md`。
