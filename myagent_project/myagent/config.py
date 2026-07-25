@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     # ── LLM Provider ──────────────────────────────────────────────
     api_key: str = os.getenv("API_KEY", "")
     base_url: str = os.getenv("BASE_URL", "https://api.deepseek.com/v1")
-    model_name: str = os.getenv("MODEL_NAME", "deepseek-chat")
+    model_name: str = "deepseek-v4-flash"
 
     # ── Agent ─────────────────────────────────────────────────────
     max_turns: int = 15  # ReAct 最大轮次，防止无限循环

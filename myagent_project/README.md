@@ -1,12 +1,12 @@
 # 🧠 CodeAegis — 编程课程智能助教与代码评测平台
 
-> **v0.4 第四棒完整交付** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
+> **v0.5.1 AST + MCP Tools** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
 
-CodeAegis 是一个面向编程课程教学的智能助教平台。经过四棒增量交付，当前已具备安全 Harness、补丁与测试自愈闭环、SQLite 会话持久化、Self/DeepAgents 可插拔运行时，以及 Textual 任务控制大屏。
+CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量交付，当前已具备安全 Harness、补丁与测试自愈闭环、SQLite 会话持久化、Self/DeepAgents 可插拔运行时、Textual 任务控制大屏，以及只读 AST/MCP 代码理解能力。
 
 ---
 
-## ✨ 当前已实现功能（v0.4）
+## ✨ 当前已实现功能（v0.5.1）
 
 | 模块 | 功能 | 说明 |
 |------|------|------|
@@ -14,6 +14,8 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过四棒�
 | 📁 **list_files** | 列出项目文件结构 | 树状展示，自动跳过 `.git`、`__pycache__` 等无关目录 |
 | 📖 **read_file** | 读取文件内容 | 支持 UTF-8/GBK 编码，带行号显示，含路径穿越安全防护 |
 | 🔍 **search_text** | 关键字全文搜索 | 递归搜索项目内所有文本文件，大小写不敏感，按文件分组展示匹配行 |
+| 🌳 **Python AST** | 结构分析与符号查找 | 不导入、不执行目标模块，提取类、函数、参数、装饰器、导入与源码位置 |
+| 🔗 **MCP Tools** | 标准 stdio 工具服务 | 复用 Harness 导出 5 个只读工具，可接入支持 MCP 的 Host |
 | 🔌 **多模型适配** | Provider 抽象层 | 基于 OpenAI SDK，默认对接 DeepSeek，通过环境变量一键切换至 Qwen/GPT 等兼容模型 |
 | 🎨 **Rich 美化输出** | 彩色控制台渲染 | Markdown 渲染、Panel 气泡面板、Rule 分隔线、工具调用实时展示 |
 | ⚙️ **配置管理** | pydantic-settings + .env | API Key / Base URL / 模型名 / 项目根目录 / 最大轮次 均可配置 |
@@ -39,6 +41,8 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过四棒�
 | **TUI** | [Textual](https://textual.textualize.io/) | 响应式四窗格界面、Worker 与键盘操作 |
 | **增强 Runtime** | [Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview)（可选） | 通过同一安全工具契约接入框架运行时 |
 | **持久化** | Python `sqlite3` | 会话、消息、工具 Trace 与审批日志 |
+| **AST** | Python `ast` | 无执行式源码结构分析与精确符号检索 |
+| **工具协议** | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)（可选） | 通过 stdio 暴露受控只读工具 |
 
 ---
 
@@ -48,6 +52,7 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过四棒�
 myagent_project/
 ├── pyproject.toml               # 项目配置、依赖管理与 CLI 入口定义
 ├── README.md                    # 本文件
+├── docs/architecture-v0.5.md   # Docker、AST 与 MCP 安全边界决策
 ├── harness/                     # 安全策略、边界、审批与审计
 ├── tests/                       # 会话、Runtime、CLI 与 TUI 回归测试
 └── myagent/
@@ -56,6 +61,7 @@ myagent_project/
     ├── config.py                # 配置加载 (环境变量 / .env 读取)
     ├── sessions.py              # SQLite 会话与 Trace/审批持久化
     ├── self_healing_loop.py     # v0.3 自动修复与测试闭环
+    ├── mcp_server.py            # v0.5 只读 MCP stdio 适配层
     ├── runtimes/                # 统一契约、SelfRuntime 与 DeepAgentsRuntime
     ├── tui/                     # Textual 应用、组件与响应式样式
     ├── providers/
@@ -66,6 +72,7 @@ myagent_project/
     │   ├── __init__.py          # 统一导出 tools 字典（遵循 Handoff Contract）
     │   ├── file_tools.py        # list_files / read_file 只读文件工具
     │   ├── search_tools.py      # search_text 关键字搜索工具
+    │   ├── ast_tools.py         # AST 结构分析与符号检索
     │   ├── patch_tools.py       # Unified Diff 补丁应用
     │   └── test_tools.py        # 测试执行与结果解析
     └── agent_loop.py            # 基础 ReAct 循环 (Reasoning + Acting)
@@ -91,7 +98,39 @@ pip install -e .
 
 # 可选：启用 DeepAgentsRuntime
 pip install -e ".[deepagents]"
+
+# 可选：启用 MCP Server
+pip install -e ".[mcp]"
 ```
+
+### 启动 MCP Tools
+
+MCP Server 通过环境变量 `PROJECT_ROOT` 限定服务范围，并使用 stdio 传输：
+
+```powershell
+$env:PROJECT_ROOT="C:\path\to\student-project"
+codeaegis-mcp
+```
+
+MCP Host 的等价配置示例：
+
+```json
+{
+  "mcpServers": {
+    "codeaegis": {
+      "command": "codeaegis-mcp",
+      "env": {
+        "PROJECT_ROOT": "C:\\path\\to\\student-project"
+      }
+    }
+  }
+}
+```
+
+当前开放 `list_files`、`read_file`、`search_text`、`analyze_python_ast` 和
+`find_python_symbol`。变更、命令和测试工具不会通过 stdio 暴露，避免绕过交互审批。
+Docker 适用边界与后续 Execution Backend 方案见
+[`docs/architecture-v0.5.md`](docs/architecture-v0.5.md)。
 
 ### 2. 配置 API Key
 
@@ -106,7 +145,7 @@ $env:API_KEY="sk-your-deepseek-api-key"
 ```env
 API_KEY=sk-your-deepseek-api-key
 BASE_URL=https://api.deepseek.com/v1
-MODEL_NAME=deepseek-chat
+MODEL_NAME=deepseek-v4-flash
 ```
 
 > 💡 使用其他模型只需修改 `BASE_URL` 和 `MODEL_NAME`，例如切换到 Qwen：
@@ -210,7 +249,7 @@ tools = {
 |----------|--------|------|
 | `API_KEY` | — | LLM API 密钥 (**必填**) |
 | `BASE_URL` | `https://api.deepseek.com/v1` | API Base URL |
-| `MODEL_NAME` | `deepseek-chat` | 模型名称 |
+| `MODEL_NAME` | `deepseek-v4-flash` | 模型名称 |
 | `PROJECT_ROOT` | 当前工作目录 | 项目根目录路径 |
 | `MAX_TURNS` | `15` | ReAct 最大推理轮次 |
 

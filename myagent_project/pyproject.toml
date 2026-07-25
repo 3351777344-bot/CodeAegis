@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "myagent"
-version = "0.4.0"
+version = "0.5.1"
 description = "编程课程智能助教与代码评测平台 — 本地优先的 CLI/TUI Coding Agent"
 readme = "README.md"
 license = {text = "MIT"}
@@ -24,9 +24,16 @@ deepagents = [
     "deepagents>=0.6,<0.7",
     "langchain-openai>=1.0,<2",
 ]
+mcp = [
+    "mcp>=1.27,<2",
+]
+dev = [
+    "pytest>=8,<10",
+]
 
 [project.scripts]
 myagent = "myagent.main:app"
+codeaegis-mcp = "myagent.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

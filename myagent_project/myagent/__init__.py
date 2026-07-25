@@ -1,4 +1,4 @@
-"""myagent — 编程课程智能助教与代码评测平台 v0.4
+"""myagent — 编程课程智能助教与代码评测平台 v0.5.1
 
 v0.3 新增:
   - 行级精准补丁应用 (apply_patch / unidiff)
@@ -14,6 +14,11 @@ v0.4 新增:
   - SelfRuntime / DeepAgentsRuntime 可插拔双运行时
   - RuntimeEvent 五阶段证据链与统一结果契约
   - myagent tui Textual 四窗格任务控制大屏
+
+v0.5.1 新增:
+  - Python AST 结构分析与精确符号检索
+  - 复用安全 Harness 的只读 MCP Tools 服务
+  - Docker 隔离适用边界与后续执行后端决策
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.1"

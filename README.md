@@ -17,7 +17,7 @@
 - **CLI/TUI 界面库**：Rich（用于 CLI 样式美化）、Textual（用于 TUI 界面开发）
 - **大模型框架**：LangChain / LangGraph（用于后续 DeepAgentsRuntime 状态机控制）
 - **数据库**：SQLite（用于会话持久化与状态恢复）
-- **执行与评测环境**：Docker SDK for Python（用于沙箱安全隔离执行）
+- **执行与评测环境**：开发期可使用本地执行；不可信学生代码与共享评测环境应通过可插拔 Docker Backend 隔离
 
 ## 二、 方案 B 架构设计与解耦原则
 
@@ -248,3 +248,13 @@ def run_self_healing_loop(task_description):
 - [x] **标准化代码库**：Git 分支演进干净，提交信息（Commit Messages）清晰，完整体现接力棒开发轨迹。
 - [ ] **全量 Prompt 对话日志（Session Logs）**：完整保留组员与 AI（ClaudeCode, Cursor 等）交互的会话日志，作为 Vibe Coding 审计基础。
 - [ ] **软著申请草稿**：输出包含完整系统架构设计、安全沙箱保护说明以及 60 页前后端核心源代码文档，彰显工程落地标准。
+
+## 七、 v0.5 升级方向：AST、MCP Tools 与 Docker 边界
+
+- AST 分析采用 Python 标准库 `ast`，只解析源码，不导入或执行目标模块；
+- MCP Server 作为现有工具注册表的协议适配层，所有调用继续经过 Product Harness；
+- 首期 MCP 仅开放只读 safe 工具，写入、命令与测试工具暂不通过 stdio 暴露；
+- Docker 不作为 CLI/TUI、AST 或只读 MCP 的强制依赖，但对不可信代码执行属于必要的进程隔离层；
+- 后续将 `execute_command` / `run_test` 抽象为 Local 与 Docker 两种可插拔 Execution Backend。
+
+详细决策见 `myagent_project/docs/architecture-v0.5.md`。
