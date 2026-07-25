@@ -41,6 +41,12 @@ def test_execution_backend_factory_uses_settings():
     assert backend.pids_limit == 64
 
 
+def test_docker_backend_defaults_to_project_execution_image():
+    backend = DockerExecutionBackend()
+
+    assert backend.image == "codeaegis-execution:0.9.1"
+
+
 def test_docker_backend_fails_closed_when_cli_is_missing(tmp_path, monkeypatch):
     monkeypatch.setattr("myagent.execution.docker.shutil.which", lambda _name: None)
     backend = DockerExecutionBackend()

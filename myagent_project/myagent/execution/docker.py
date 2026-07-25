@@ -38,7 +38,7 @@ class DockerExecutionBackend:
     def __init__(
         self,
         *,
-        image: str = "python:3.11-slim",
+        image: str = "codeaegis-execution:0.9.1",
         memory: str = "512m",
         cpus: str = "1.0",
         pids_limit: int = 128,

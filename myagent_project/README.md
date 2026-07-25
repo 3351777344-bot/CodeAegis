@@ -151,11 +151,17 @@ EXECUTION_BACKEND=local
 EXECUTION_TIMEOUT=30
 ```
 
-执行学生提交或未知仓库时，安装 Docker Desktop/Engine 后切换为：
+执行学生提交或未知仓库时，安装 Docker Desktop/Engine 并构建项目专用执行镜像：
+
+```bash
+docker build -f Dockerfile.execution -t codeaegis-execution:0.9.1 .
+```
+
+然后切换为：
 
 ```env
 EXECUTION_BACKEND=docker
-DOCKER_IMAGE=python:3.11-slim
+DOCKER_IMAGE=codeaegis-execution:0.9.1
 DOCKER_MEMORY=512m
 DOCKER_CPUS=1.0
 DOCKER_PIDS_LIMIT=128
@@ -373,7 +379,7 @@ tools = {
 | `MAX_TURNS` | `15` | ReAct 最大推理轮次 |
 | `EXECUTION_BACKEND` | `local` | 命令与测试执行后端：`local` / `docker` / `cloud` |
 | `EXECUTION_TIMEOUT` | `30` | 单次执行超时秒数 |
-| `DOCKER_IMAGE` | `python:3.11-slim` | Docker 执行镜像 |
+| `DOCKER_IMAGE` | `codeaegis-execution:0.9.1` | Docker 执行镜像（使用 `Dockerfile.execution` 构建） |
 | `MCP_EXTERNAL_ENABLED` | `false` | 是否加载项目内外部 MCP 配置 |
 | `MCP_CONFIG_FILE` | `.codeaegis/mcp.json` | MCP Server 与工具白名单配置 |
 | `MCP_TIMEOUT` | `30` | MCP 发现和调用超时秒数 |

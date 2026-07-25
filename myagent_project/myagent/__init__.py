@@ -35,6 +35,10 @@ v0.8 新增:
 v0.9 新增:
   - Tree-sitter 多语言统一结构分析
   - Python、JavaScript/TypeScript、Java、C/C++ 跨语言符号检索
+
+v0.9.1 新增:
+  - 可复现的 Docker 执行镜像与容器内测试依赖
+  - 默认 Docker 镜像切换为本地构建的 codeaegis-execution
 """
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"

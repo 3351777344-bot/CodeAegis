@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     # ── Execution Backend ────────────────────────────────────────
     execution_backend: str = "local"
     execution_timeout: int = 30
-    docker_image: str = "python:3.11-slim"
+    docker_image: str = "codeaegis-execution:0.9.1"
     docker_memory: str = "512m"
     docker_cpus: str = "1.0"
     docker_pids_limit: int = 128
