@@ -63,11 +63,30 @@ class Settings(BaseSettings):
     # ── LLM Provider ──────────────────────────────────────────────
     api_key: str = os.getenv("API_KEY", "")
     base_url: str = os.getenv("BASE_URL", "https://api.deepseek.com/v1")
-    model_name: str = os.getenv("MODEL_NAME", "deepseek-chat")
+    model_name: str = "deepseek-v4-flash"
 
     # ── Agent ─────────────────────────────────────────────────────
     max_turns: int = 15  # ReAct 最大轮次，防止无限循环
     project_root: str = os.getenv("PROJECT_ROOT", os.getcwd())
+
+    # ── Execution Backend ────────────────────────────────────────
+    execution_backend: str = "local"
+    execution_timeout: int = 30
+    docker_image: str = "codeaegis-execution:0.9.1"
+    docker_memory: str = "512m"
+    docker_cpus: str = "1.0"
+    docker_pids_limit: int = 128
+
+    # ── External MCP Host ────────────────────────────────────────
+    mcp_external_enabled: bool = False
+    mcp_config_file: str = ".codeaegis/mcp.json"
+    mcp_timeout: int = 30
+
+    # ── Cloud Execution ──────────────────────────────────────────
+    cloud_execution_url: str = ""
+    cloud_execution_token: str = ""
+    cloud_max_upload_mb: int = 20
+    cloud_poll_interval: float = 0.5
 
     # ── 网络 ─────────────────────────────────────────────────────
     bypass_proxy: bool = Field(

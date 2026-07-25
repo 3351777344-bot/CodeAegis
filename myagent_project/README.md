@@ -1,12 +1,12 @@
 # 🧠 CodeAegis — 编程课程智能助教与代码评测平台
 
-> **v0.4 第四棒完整交付** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
+> **v0.9 Multi-language AST** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
 
-CodeAegis 是一个面向编程课程教学的智能助教平台。经过四棒增量交付，当前已具备安全 Harness、补丁与测试自愈闭环、SQLite 会话持久化、Self/DeepAgents 可插拔运行时，以及 Textual 任务控制大屏。
+CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量交付，当前已具备安全 Harness、补丁与测试自愈闭环、SQLite 会话持久化、Self/DeepAgents 可插拔运行时、Textual 任务控制大屏，以及只读 AST/MCP 代码理解能力。
 
 ---
 
-## ✨ 当前已实现功能（v0.4）
+## ✨ 当前已实现功能（v0.9）
 
 | 模块 | 功能 | 说明 |
 |------|------|------|
@@ -14,6 +14,12 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过四棒�
 | 📁 **list_files** | 列出项目文件结构 | 树状展示，自动跳过 `.git`、`__pycache__` 等无关目录 |
 | 📖 **read_file** | 读取文件内容 | 支持 UTF-8/GBK 编码，带行号显示，含路径穿越安全防护 |
 | 🔍 **search_text** | 关键字全文搜索 | 递归搜索项目内所有文本文件，大小写不敏感，按文件分组展示匹配行 |
+| 🌳 **Python AST** | 结构分析与符号查找 | 不导入、不执行目标模块，提取类、函数、参数、装饰器、导入与源码位置 |
+| 🔗 **MCP Tools** | 标准 stdio 工具服务 | 复用 Harness 导出 7 个只读工具，可接入支持 MCP 的 Host |
+| 📦 **ExecutionBackend** | Local / Docker 可插拔执行 | 可信项目可本地运行；未知代码可在一次性受限容器中测试 |
+| 🔌 **MCP Host** | 外部 stdio / HTTP 工具接入 | 默认关闭、逐工具白名单、风险映射、命名空间隔离和 Harness 审批 |
+| ☁️ **Cloud Execution** | 云 Docker Job API 与参考 Worker | 脱敏项目快照、HTTPS/Bearer 鉴权、轮询/取消和远端容器执行 |
+| 🌐 **多语言 AST** | Tree-sitter 统一结构契约 | Python、JS/TS、Java、C/C++ 的符号、导入、语法错误和跨语言检索 |
 | 🔌 **多模型适配** | Provider 抽象层 | 基于 OpenAI SDK，默认对接 DeepSeek，通过环境变量一键切换至 Qwen/GPT 等兼容模型 |
 | 🎨 **Rich 美化输出** | 彩色控制台渲染 | Markdown 渲染、Panel 气泡面板、Rule 分隔线、工具调用实时展示 |
 | ⚙️ **配置管理** | pydantic-settings + .env | API Key / Base URL / 模型名 / 项目根目录 / 最大轮次 均可配置 |
@@ -39,6 +45,9 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过四棒�
 | **TUI** | [Textual](https://textual.textualize.io/) | 响应式四窗格界面、Worker 与键盘操作 |
 | **增强 Runtime** | [Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview)（可选） | 通过同一安全工具契约接入框架运行时 |
 | **持久化** | Python `sqlite3` | 会话、消息、工具 Trace 与审批日志 |
+| **AST** | Python `ast` | 无执行式源码结构分析与精确符号检索 |
+| **工具协议** | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)（可选） | 通过 stdio 暴露受控只读工具 |
+| **隔离执行** | Docker CLI（可选） | 非 root、断网、只读根文件系统和资源配额的一次性容器 |
 
 ---
 
@@ -48,6 +57,7 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过四棒�
 myagent_project/
 ├── pyproject.toml               # 项目配置、依赖管理与 CLI 入口定义
 ├── README.md                    # 本文件
+├── docs/architecture-v0.5.md   # Docker、AST 与 MCP 安全边界决策
 ├── harness/                     # 安全策略、边界、审批与审计
 ├── tests/                       # 会话、Runtime、CLI 与 TUI 回归测试
 └── myagent/
@@ -56,6 +66,10 @@ myagent_project/
     ├── config.py                # 配置加载 (环境变量 / .env 读取)
     ├── sessions.py              # SQLite 会话与 Trace/审批持久化
     ├── self_healing_loop.py     # v0.3 自动修复与测试闭环
+    ├── mcp_server.py            # v0.5 只读 MCP stdio 适配层
+    ├── mcp_host/                # v0.7 外部 MCP Client、配置与工具注册
+    ├── execution/               # v0.6 Local / Docker 执行后端
+    ├── cloud_worker.py          # v0.8 云 Docker Job API 参考 Worker
     ├── runtimes/                # 统一契约、SelfRuntime 与 DeepAgentsRuntime
     ├── tui/                     # Textual 应用、组件与响应式样式
     ├── providers/
@@ -66,6 +80,8 @@ myagent_project/
     │   ├── __init__.py          # 统一导出 tools 字典（遵循 Handoff Contract）
     │   ├── file_tools.py        # list_files / read_file 只读文件工具
     │   ├── search_tools.py      # search_text 关键字搜索工具
+    │   ├── ast_tools.py         # AST 结构分析与符号检索
+    │   ├── syntax_tools.py      # Tree-sitter 多语言结构与符号工具
     │   ├── patch_tools.py       # Unified Diff 补丁应用
     │   └── test_tools.py        # 测试执行与结果解析
     └── agent_loop.py            # 基础 ReAct 循环 (Reasoning + Acting)
@@ -91,7 +107,155 @@ pip install -e .
 
 # 可选：启用 DeepAgentsRuntime
 pip install -e ".[deepagents]"
+
+# 可选：启用 MCP Server
+pip install -e ".[mcp]"
 ```
+
+### 启动 MCP Tools
+
+MCP Server 通过环境变量 `PROJECT_ROOT` 限定服务范围，并使用 stdio 传输：
+
+```powershell
+$env:PROJECT_ROOT="C:\path\to\student-project"
+codeaegis-mcp
+```
+
+MCP Host 的等价配置示例：
+
+```json
+{
+  "mcpServers": {
+    "codeaegis": {
+      "command": "codeaegis-mcp",
+      "env": {
+        "PROJECT_ROOT": "C:\\path\\to\\student-project"
+      }
+    }
+  }
+}
+```
+
+当前开放 `list_files`、`read_file`、`search_text`、`analyze_python_ast`、
+`find_python_symbol`、`analyze_code_structure` 和 `find_code_symbol`。
+变更、命令和测试工具不会通过 stdio 暴露，避免绕过交互审批。
+Docker 适用边界与后续 Execution Backend 方案见
+[`docs/architecture-v0.5.md`](docs/architecture-v0.5.md)。
+
+### 选择执行后端
+
+默认使用兼容旧行为的本地后端，仅适合可信项目：
+
+```env
+EXECUTION_BACKEND=local
+EXECUTION_TIMEOUT=30
+```
+
+执行学生提交或未知仓库时，安装 Docker Desktop/Engine 并构建项目专用执行镜像：
+
+```bash
+docker build -f Dockerfile.execution -t codeaegis-execution:0.9.1 .
+```
+
+然后切换为：
+
+```env
+EXECUTION_BACKEND=docker
+DOCKER_IMAGE=codeaegis-execution:0.9.1
+DOCKER_MEMORY=512m
+DOCKER_CPUS=1.0
+DOCKER_PIDS_LIMIT=128
+```
+
+Docker 后端会复制一份临时工作区，在非 root、断网、只读根文件系统、
+能力全部移除且带资源限制的一次性容器中运行；原始项目目录不会被容器写回。
+
+### 接入外部 MCP Tools
+
+外部 MCP 默认关闭。先安装可选依赖并复制配置模板：
+
+```powershell
+pip install -e ".[mcp]"
+New-Item -ItemType Directory -Force .codeaegis
+Copy-Item mcp.example.json .codeaegis/mcp.json
+```
+
+每个远端工具必须在配置中显式声明：
+
+```json
+{
+  "servers": {
+    "course_tools": {
+      "transport": "stdio",
+      "command": "python",
+      "args": ["-m", "course_mcp_server"],
+      "tools": {
+        "lookup_assignment": "safe",
+        "publish_grade": "dangerous",
+        "delete_course": "forbidden"
+      }
+    }
+  }
+}
+```
+
+然后启用：
+
+```env
+MCP_EXTERNAL_ENABLED=1
+MCP_CONFIG_FILE=.codeaegis/mcp.json
+MCP_TIMEOUT=30
+```
+
+注册后的名称带服务器命名空间，例如
+`mcp_course_tools_lookup_assignment`。`dangerous` 工具仍需人工批准，
+`forbidden` 工具不会进入模型上下文。启用 stdio Server 会执行配置中的本地
+`command`，因此配置文件应视为可执行代码，只能接入可信服务器。
+
+### 使用云 Docker Backend
+
+云执行采用与模型供应商解耦的 Job API。先在安装 Docker 的云主机启动参考 Worker：
+
+```powershell
+$env:CODEAEGIS_WORKER_TOKEN="replace-with-long-random-token"
+$env:CODEAEGIS_WORKER_HOST="127.0.0.1"
+$env:CODEAEGIS_WORKER_PORT="8765"
+codeaegis-cloud-worker
+```
+
+远程部署必须在 Worker 前配置 HTTPS 反向代理。CodeAegis 客户端配置：
+
+```env
+EXECUTION_BACKEND=cloud
+CLOUD_EXECUTION_URL=https://runner.example.com
+CLOUD_EXECUTION_TOKEN=replace-with-long-random-token
+CLOUD_MAX_UPLOAD_MB=20
+CLOUD_POLL_INTERVAL=0.5
+```
+
+上传前会排除 `.env`、私钥、证书、Git、虚拟环境、运行时状态和符号链接，
+并校验源码大小及归档 SHA-256。参考 Worker 仍会把命令放入一次性 Docker
+容器，不会在 HTTP API 进程中直接执行。完整协议见
+[`docs/cloud-execution-api.md`](docs/cloud-execution-api.md)。
+
+### 启用多语言 AST
+
+Python 专用 `analyze_python_ast` / `find_python_symbol` 使用标准库，始终可用。
+多语言工具需要安装官方 Tree-sitter 及各语言预编译解析器：
+
+```powershell
+pip install -e ".[syntax]"
+```
+
+新增工具：
+
+- `analyze_code_structure(path, language="")`
+- `find_code_symbol(symbol, path="", language="")`
+
+支持 `.py`、`.js/.jsx/.mjs/.cjs`、`.ts/.tsx`、`.java`、`.c/.h` 和
+`.cc/.cpp/.cxx/.hpp`。所有语言返回统一的
+`language/symbols/imports/syntax_errors/has_errors` 契约。`.h` 默认按 C
+解析，C++ 头文件可以显式传入 `language="cpp"`。
 
 ### 2. 配置 API Key
 
@@ -106,7 +270,7 @@ $env:API_KEY="sk-your-deepseek-api-key"
 ```env
 API_KEY=sk-your-deepseek-api-key
 BASE_URL=https://api.deepseek.com/v1
-MODEL_NAME=deepseek-chat
+MODEL_NAME=deepseek-v4-flash
 ```
 
 > 💡 使用其他模型只需修改 `BASE_URL` 和 `MODEL_NAME`，例如切换到 Qwen：
@@ -210,9 +374,18 @@ tools = {
 |----------|--------|------|
 | `API_KEY` | — | LLM API 密钥 (**必填**) |
 | `BASE_URL` | `https://api.deepseek.com/v1` | API Base URL |
-| `MODEL_NAME` | `deepseek-chat` | 模型名称 |
+| `MODEL_NAME` | `deepseek-v4-flash` | 模型名称 |
 | `PROJECT_ROOT` | 当前工作目录 | 项目根目录路径 |
 | `MAX_TURNS` | `15` | ReAct 最大推理轮次 |
+| `EXECUTION_BACKEND` | `local` | 命令与测试执行后端：`local` / `docker` / `cloud` |
+| `EXECUTION_TIMEOUT` | `30` | 单次执行超时秒数 |
+| `DOCKER_IMAGE` | `codeaegis-execution:0.9.1` | Docker 执行镜像（使用 `Dockerfile.execution` 构建） |
+| `MCP_EXTERNAL_ENABLED` | `false` | 是否加载项目内外部 MCP 配置 |
+| `MCP_CONFIG_FILE` | `.codeaegis/mcp.json` | MCP Server 与工具白名单配置 |
+| `MCP_TIMEOUT` | `30` | MCP 发现和调用超时秒数 |
+| `CLOUD_EXECUTION_URL` | 空 | 云 Worker HTTPS 地址 |
+| `CLOUD_EXECUTION_TOKEN` | 空 | 云 Worker Bearer Token |
+| `CLOUD_MAX_UPLOAD_MB` | `20` | 上传前源码总大小限制 |
 
 ---
 
@@ -537,4 +710,19 @@ v0.3 ── 自愈闭环 ── 补丁 + 测试 + 自动修复
   │
   ▼
 v0.4 ── 第四棒完整交付 ── SQLite + resume + Self/DeepAgents Runtime + Textual TUI + 证据链
+  │
+  ▼
+v0.5.1 ── Python AST + 只读 MCP Server + DeepSeek V4 Flash
+  │
+  ▼
+v0.6 ── Local / Docker ExecutionBackend
+  │
+  ▼
+v0.7 ── 外部 MCP Host + 工具风险治理
+  │
+  ▼
+v0.8 ── CloudExecutionBackend + 云 Docker Worker
+  │
+  ▼
+v0.9 ── Tree-sitter 多语言 AST + 跨语言符号检索
 ```

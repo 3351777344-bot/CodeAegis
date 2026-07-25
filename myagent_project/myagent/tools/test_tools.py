@@ -98,7 +98,14 @@ def _parse_output_parts(raw: str) -> tuple[str, str]:
         elif line.startswith("⚠ stderr:"):
             current_section = "stderr"
             continue
-        elif line.startswith("📍 ") or line.startswith("📝 ") or line.startswith("🔢 "):
+        elif (
+            line.startswith("📍 ")
+            or line.startswith("🧱 ")
+            or line.startswith("📝 ")
+            or line.startswith("🔢 ")
+            or line.startswith("⏱️ ")
+            or line.startswith("⏰ ")
+        ):
             # 头信息，跳过
             continue
         elif line.startswith("(无输出)"):

@@ -5,6 +5,10 @@ __pycache__/
 .coverage
 htmlcov/
 
+# pip build artifacts
+build/
+*.egg-info/
+
 # Local environments and secrets
 .venv/
 venv/
@@ -15,3 +19,6 @@ venv/
 *.db
 *.db-shm
 *.db-wal
+
+# Runtime logs
+audit.log

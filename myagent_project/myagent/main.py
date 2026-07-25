@@ -62,6 +62,7 @@ def chat(
     """启动交互式对话或单次问答。"""
     _set_project_path(path)
     settings = get_settings()
+    _prepare_external_tools(settings)
     _print_welcome(settings)
     runtime = _create_cli_runtime(runtime_name, settings)
 
@@ -105,6 +106,7 @@ def run(
     """执行代码理解、补丁、测试与自愈闭环。"""
     _set_project_path(path)
     settings = get_settings()
+    _prepare_external_tools(settings)
     runtime = _create_cli_runtime(runtime_name, settings)
     console.print("\n[bold cyan]◆ CodeAegis 修复任务[/]")
     console.print(
@@ -197,6 +199,7 @@ def resume(
         console.print(f"[bold red]❌ {exc}[/]")
         raise typer.Exit(code=1)
 
+    _prepare_external_tools(settings)
     runtime = _create_cli_runtime(runtime_name, settings)
     _print_welcome(settings)
     console.print(
@@ -241,6 +244,7 @@ def tui(
     """启动 V0.4 Textual 任务控制大屏。"""
     _set_project_path(path)
     settings = get_settings()
+    _prepare_external_tools(settings)
     try:
         from myagent.tui.app import CodeAegisApp
     except ImportError as exc:
@@ -353,6 +357,25 @@ def _create_cli_runtime(runtime_name: str, settings: Any) -> AgentRuntime:
     except Exception as exc:
         console.print(f"[bold red]❌ 初始化运行时失败:[/] {exc}")
         raise typer.Exit(code=1)
+
+
+def _prepare_external_tools(settings: Any) -> None:
+    """Load explicitly enabled MCP tools before a Runtime captures the registry."""
+    from myagent.mcp_host import load_external_mcp_tools
+
+    registered, warnings = load_external_mcp_tools(
+        settings.project_root,
+        enabled=settings.mcp_external_enabled,
+        config_file=settings.mcp_config_file,
+        timeout=settings.mcp_timeout,
+    )
+    if registered:
+        console.print(
+            f"[dim]MCP Host: 已注册 {len(registered)} 个外部工具 "
+            f"({', '.join(registered)})[/]"
+        )
+    for warning in warnings:
+        console.print(f"[yellow]⚠ {warning}[/]")
 
 
 def _print_welcome(settings: Any) -> None:

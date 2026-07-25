@@ -157,3 +157,118 @@ tools["run_test"] = {
         },
     },
 }
+
+# ── v0.5：Python AST 只读语义工具 ───────────────────────────
+from myagent.tools.ast_tools import analyze_python_ast, find_python_symbol  # noqa: E402
+
+register_tool("analyze_python_ast", SecurityLevel.SAFE)
+register_tool("find_python_symbol", SecurityLevel.SAFE)
+
+tools["analyze_python_ast"] = {
+    "func": harness_protect("analyze_python_ast")(analyze_python_ast),
+    "schema": {
+        "name": "analyze_python_ast",
+        "description": (
+            "使用 Python 标准库 AST 解析指定 .py 文件，返回导入、类、函数、"
+            "参数、装饰器和源码位置；不会导入或执行目标代码"
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Python 文件相对路径（相对于项目根目录）",
+                },
+            },
+            "required": ["path"],
+        },
+    },
+}
+
+tools["find_python_symbol"] = {
+    "func": harness_protect("find_python_symbol")(find_python_symbol),
+    "schema": {
+        "name": "find_python_symbol",
+        "description": (
+            "基于 AST 在 Python 文件或目录中精确查找类/函数定义，"
+            "可选返回名称和属性引用"
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "symbol": {
+                    "type": "string",
+                    "description": "要查找的 Python 标识符（精确匹配）",
+                },
+                "path": {
+                    "type": "string",
+                    "description": "可选的相对文件或目录范围，默认扫描整个项目",
+                    "default": "",
+                },
+                "include_references": {
+                    "type": "boolean",
+                    "description": "是否同时返回 Name/Attribute 引用，默认 false",
+                    "default": False,
+                },
+            },
+            "required": ["symbol"],
+        },
+    },
+}
+
+# ── v0.9：Tree-sitter 多语言结构工具 ────────────────────────
+from myagent.tools.syntax_tools import analyze_code_structure, find_code_symbol  # noqa: E402
+
+register_tool("analyze_code_structure", SecurityLevel.SAFE)
+register_tool("find_code_symbol", SecurityLevel.SAFE)
+
+tools["analyze_code_structure"] = {
+    "func": harness_protect("analyze_code_structure")(analyze_code_structure),
+    "schema": {
+        "name": "analyze_code_structure",
+        "description": (
+            "使用 Tree-sitter 分析 Python、JavaScript/TypeScript、Java、C/C++，"
+            "返回统一的符号、导入和语法错误结构；不会执行目标代码"
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "项目内源代码文件相对路径",
+                },
+                "language": {
+                    "type": "string",
+                    "description": "可选语言覆盖：python/javascript/typescript/tsx/java/c/cpp",
+                    "default": "",
+                },
+            },
+            "required": ["path"],
+        },
+    },
+}
+
+tools["find_code_symbol"] = {
+    "func": harness_protect("find_code_symbol")(find_code_symbol),
+    "schema": {
+        "name": "find_code_symbol",
+        "description": "跨多种语言精确查找类、接口、函数、方法等符号定义",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "symbol": {"type": "string", "description": "精确符号名称"},
+                "path": {
+                    "type": "string",
+                    "description": "可选文件或目录范围，默认整个项目",
+                    "default": "",
+                },
+                "language": {
+                    "type": "string",
+                    "description": "可选语言过滤",
+                    "default": "",
+                },
+            },
+            "required": ["symbol"],
+        },
+    },
+}

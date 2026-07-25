@@ -1,0 +1,24 @@
+{
+  "servers": {
+    "example_stdio": {
+      "transport": "stdio",
+      "command": "python",
+      "args": ["-m", "your_mcp_server"],
+      "env": {
+        "API_TOKEN": "${EXAMPLE_MCP_TOKEN}"
+      },
+      "tools": {
+        "read_project": "safe",
+        "update_project": "dangerous",
+        "admin_delete": "forbidden"
+      }
+    },
+    "example_http": {
+      "transport": "streamable-http",
+      "url": "https://mcp.example.com/mcp",
+      "tools": {
+        "lookup_document": "safe"
+      }
+    }
+  }
+}
