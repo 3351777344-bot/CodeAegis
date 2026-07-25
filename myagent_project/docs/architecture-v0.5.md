@@ -34,7 +34,7 @@ Docker **不作为 CodeAegis CLI/TUI、AST 分析或只读 MCP 服务的强制�
 - 新增 stdio MCP Server，仅导出 safe 工具；
 - MCP 适配层调用现有工具注册表，不复制业务逻辑。
 
-### 阶段 2（建议 v0.6）
+### 阶段 2（已在 v0.6 实现）
 
 在 `myagent/execution/` 引入统一接口：
 
@@ -43,12 +43,12 @@ class ExecutionBackend(Protocol):
     def run(self, command: list[str], *, timeout: int) -> ExecutionResult: ...
 ```
 
-提供：
+已提供：
 
 - `LocalExecutionBackend`：仅用于明确可信的本地开发；
-- `DockerExecutionBackend`：学生代码与共享评测环境的默认后端。
+- `DockerExecutionBackend`：学生代码与共享评测环境的推荐后端。
 
-`execute_command` 和 `run_test` 只依赖此接口，Harness 仍在后端之前进行审批和审计。
+`execute_command` 和 `run_test` 已通过此接口执行，Harness 仍在后端之前进行审批和审计。
 
 ### Docker Backend 最低安全基线
 

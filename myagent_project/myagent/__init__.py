@@ -1,4 +1,4 @@
-"""myagent — 编程课程智能助教与代码评测平台 v0.5.1
+"""myagent — 编程课程智能助教与代码评测平台 v0.6
 
 v0.3 新增:
   - 行级精准补丁应用 (apply_patch / unidiff)
@@ -19,6 +19,10 @@ v0.5.1 新增:
   - Python AST 结构分析与精确符号检索
   - 复用安全 Harness 的只读 MCP Tools 服务
   - Docker 隔离适用边界与后续执行后端决策
+
+v0.6 新增:
+  - Local / Docker 可插拔 ExecutionBackend
+  - 一次性非 root Docker 工作区、断网、资源与权限限制
 """
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"

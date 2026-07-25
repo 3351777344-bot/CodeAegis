@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     max_turns: int = 15  # ReAct 最大轮次，防止无限循环
     project_root: str = os.getenv("PROJECT_ROOT", os.getcwd())
 
+    # ── Execution Backend ────────────────────────────────────────
+    execution_backend: str = "local"
+    execution_timeout: int = 30
+    docker_image: str = "python:3.11-slim"
+    docker_memory: str = "512m"
+    docker_cpus: str = "1.0"
+    docker_pids_limit: int = 128
+
     # ── 网络 ─────────────────────────────────────────────────────
     bypass_proxy: bool = Field(
         default=os.getenv("MYAGENT_BYPASS_PROXY", "1") not in ("0", "false", "False", "no"),

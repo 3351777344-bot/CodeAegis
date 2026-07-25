@@ -1,17 +1,13 @@
-"""命令执行工具 —— execute_command。
+"""命令执行工具 —— 通过可插拔 ExecutionBackend 运行。"""
 
-属于 dangerous 级别工具，会触发安全沙箱审批流程。
-此外，harness 还会对命令内容做模式匹配，拦截危险命令。
-"""
-
-import subprocess
 from pathlib import Path
 
 from myagent.config import get_settings
-
-
-# ── 命令执行超时（秒）─────────────────────────────────────────────
-DEFAULT_TIMEOUT = 30
+from myagent.execution import (
+    ExecutionBackendUnavailable,
+    ExecutionResult,
+    create_execution_backend,
+)
 
 
 def execute_command(command: str) -> str:
@@ -26,55 +22,54 @@ def execute_command(command: str) -> str:
     Returns:
         命令执行结果，包含退出码、stdout 和 stderr。
     """
-    root = Path(get_settings().project_root).resolve()
-
+    settings = get_settings()
+    root = Path(settings.project_root).resolve()
     try:
-        result = subprocess.run(
+        backend = create_execution_backend(settings=settings)
+        result = backend.run(
             command,
-            shell=True,
-            cwd=str(root),
-            capture_output=True,
-            text=True,
-            timeout=DEFAULT_TIMEOUT,
+            project_root=root,
+            timeout=settings.execution_timeout,
         )
-    except subprocess.TimeoutExpired:
-        return (
-            f"[错误] 命令执行超时（{DEFAULT_TIMEOUT} 秒）\n"
-            f"   命令: {command}"
-        )
-    except FileNotFoundError:
-        return (
-            f"[错误] 命令未找到，请检查是否已安装相应程序。\n"
-            f"   命令: {command}"
+    except ExecutionBackendUnavailable as exc:
+        result = ExecutionResult(
+            command=command,
+            backend=settings.execution_backend,
+            exit_code=127,
+            stderr=str(exc),
         )
     except Exception as exc:
-        return f"[错误] 命令执行异常: {exc}"
+        result = ExecutionResult(
+            command=command,
+            backend=settings.execution_backend,
+            exit_code=-1,
+            stderr=f"执行后端异常: {exc}",
+        )
+    return _format_result(result, root)
 
-    # ── 构建输出 ──────────────────────────────────────────────
+
+def _format_result(result: ExecutionResult, root: Path) -> str:
     lines = [
         f"📍 工作目录: {root}",
-        f"📝 命令: {command}",
-        f"🔢 退出码: {result.returncode}",
+        f"🧱 执行后端: {result.backend}",
+        f"📝 命令: {result.command}",
+        f"🔢 退出码: {result.exit_code}",
+        f"⏱️ 耗时: {result.duration_seconds:.3f}s",
     ]
-
-    has_output = False
-
     if result.stdout:
         stdout_text = result.stdout.strip()
-        # 限制输出长度，防止撑爆上下文
         if len(stdout_text) > 3000:
             stdout_text = stdout_text[:3000] + f"\n... (共 {len(stdout_text)} 字符，已截断)"
         lines.append(f"📤 stdout:\n{stdout_text}")
-        has_output = True
 
     if result.stderr:
         stderr_text = result.stderr.strip()
         if len(stderr_text) > 2000:
             stderr_text = stderr_text[:2000] + f"\n... (共 {len(stderr_text)} 字符，已截断)"
         lines.append(f"⚠ stderr:\n{stderr_text}")
-        has_output = True
 
-    if not has_output:
+    if result.timed_out:
+        lines.append("⏰ 命令执行超时，已终止。")
+    if not result.stdout and not result.stderr:
         lines.append("📤 (无输出)")
-
     return "\n".join(lines)

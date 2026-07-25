@@ -1,12 +1,12 @@
 # 🧠 CodeAegis — 编程课程智能助教与代码评测平台
 
-> **v0.5.1 AST + MCP Tools** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
+> **v0.6 ExecutionBackend** — 本地优先、可审计、可恢复的 CLI/TUI Coding Agent 平台
 
 CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量交付，当前已具备安全 Harness、补丁与测试自愈闭环、SQLite 会话持久化、Self/DeepAgents 可插拔运行时、Textual 任务控制大屏，以及只读 AST/MCP 代码理解能力。
 
 ---
 
-## ✨ 当前已实现功能（v0.5.1）
+## ✨ 当前已实现功能（v0.6）
 
 | 模块 | 功能 | 说明 |
 |------|------|------|
@@ -16,6 +16,7 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量�
 | 🔍 **search_text** | 关键字全文搜索 | 递归搜索项目内所有文本文件，大小写不敏感，按文件分组展示匹配行 |
 | 🌳 **Python AST** | 结构分析与符号查找 | 不导入、不执行目标模块，提取类、函数、参数、装饰器、导入与源码位置 |
 | 🔗 **MCP Tools** | 标准 stdio 工具服务 | 复用 Harness 导出 5 个只读工具，可接入支持 MCP 的 Host |
+| 📦 **ExecutionBackend** | Local / Docker 可插拔执行 | 可信项目可本地运行；未知代码可在一次性受限容器中测试 |
 | 🔌 **多模型适配** | Provider 抽象层 | 基于 OpenAI SDK，默认对接 DeepSeek，通过环境变量一键切换至 Qwen/GPT 等兼容模型 |
 | 🎨 **Rich 美化输出** | 彩色控制台渲染 | Markdown 渲染、Panel 气泡面板、Rule 分隔线、工具调用实时展示 |
 | ⚙️ **配置管理** | pydantic-settings + .env | API Key / Base URL / 模型名 / 项目根目录 / 最大轮次 均可配置 |
@@ -43,6 +44,7 @@ CodeAegis 是一个面向编程课程教学的智能助教平台。经过增量�
 | **持久化** | Python `sqlite3` | 会话、消息、工具 Trace 与审批日志 |
 | **AST** | Python `ast` | 无执行式源码结构分析与精确符号检索 |
 | **工具协议** | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)（可选） | 通过 stdio 暴露受控只读工具 |
+| **隔离执行** | Docker CLI（可选） | 非 root、断网、只读根文件系统和资源配额的一次性容器 |
 
 ---
 
@@ -62,6 +64,7 @@ myagent_project/
     ├── sessions.py              # SQLite 会话与 Trace/审批持久化
     ├── self_healing_loop.py     # v0.3 自动修复与测试闭环
     ├── mcp_server.py            # v0.5 只读 MCP stdio 适配层
+    ├── execution/               # v0.6 Local / Docker 执行后端
     ├── runtimes/                # 统一契约、SelfRuntime 与 DeepAgentsRuntime
     ├── tui/                     # Textual 应用、组件与响应式样式
     ├── providers/
@@ -131,6 +134,28 @@ MCP Host 的等价配置示例：
 `find_python_symbol`。变更、命令和测试工具不会通过 stdio 暴露，避免绕过交互审批。
 Docker 适用边界与后续 Execution Backend 方案见
 [`docs/architecture-v0.5.md`](docs/architecture-v0.5.md)。
+
+### 选择执行后端
+
+默认使用兼容旧行为的本地后端，仅适合可信项目：
+
+```env
+EXECUTION_BACKEND=local
+EXECUTION_TIMEOUT=30
+```
+
+执行学生提交或未知仓库时，安装 Docker Desktop/Engine 后切换为：
+
+```env
+EXECUTION_BACKEND=docker
+DOCKER_IMAGE=python:3.11-slim
+DOCKER_MEMORY=512m
+DOCKER_CPUS=1.0
+DOCKER_PIDS_LIMIT=128
+```
+
+Docker 后端会复制一份临时工作区，在非 root、断网、只读根文件系统、
+能力全部移除且带资源限制的一次性容器中运行；原始项目目录不会被容器写回。
 
 ### 2. 配置 API Key
 
@@ -252,6 +277,9 @@ tools = {
 | `MODEL_NAME` | `deepseek-v4-flash` | 模型名称 |
 | `PROJECT_ROOT` | 当前工作目录 | 项目根目录路径 |
 | `MAX_TURNS` | `15` | ReAct 最大推理轮次 |
+| `EXECUTION_BACKEND` | `local` | 命令与测试执行后端：`local` / `docker` |
+| `EXECUTION_TIMEOUT` | `30` | 单次执行超时秒数 |
+| `DOCKER_IMAGE` | `python:3.11-slim` | Docker 执行镜像 |
 
 ---
 
